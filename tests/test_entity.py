@@ -2,12 +2,23 @@
 
 from __future__ import annotations
 
+import logging
 from unittest.mock import MagicMock, patch
 
 from custom_components.migo_netatmo.entity import MigoThermostatEntity
-from custom_components.migo_netatmo.entity_device_info import _entity_config_entry_id, _resolve_via_device_id
+from custom_components.migo_netatmo.entity_device_info import (
+    _entity_config_entry_id,
+    _resolve_via_device_id,
+    build_gateway_device_info,
+    build_thermostat_device_info,
+)
 
 # mock_coordinator fixture lives in conftest.py, shared across test modules.
+
+
+def _fields(info) -> dict:
+    """DeviceInfo as a dict: a dataclass on HA >= 2026.12, a TypedDict before."""
+    return info.as_dict() if hasattr(info, "as_dict") else dict(info)
 
 
 class TestResolveViaDeviceId:
@@ -83,7 +94,7 @@ class TestThermostatEntityDeviceInfo:
         mock_coordinator.devices["module_789"]["bridge"] = "gateway_001"
         entity = MigoThermostatEntity(mock_coordinator, "module_789")
         info = entity.device_info
-        assert "via_device_id" not in info
+        assert "via_device_id" not in _fields(info)
 
     def test_sets_via_device_id_when_gateway_registered(self, mock_coordinator):
         """Links to the parent gateway's registry device_id when it can be resolved."""
@@ -99,4 +110,36 @@ class TestThermostatEntityDeviceInfo:
             )
             info = entity.device_info
 
-        assert info["via_device_id"] == "internal_gateway_id"
+        assert _fields(info)["via_device_id"] == "internal_gateway_id"
+
+
+class TestDeviceInfoNoDictAccess:
+    """Regression: builders must not trigger HA's dict-style DeviceInfo deprecation."""
+
+    def test_gateway(self, mock_coordinator, caplog):
+        mock_coordinator.devices["aa:bb:cc:dd:ee:ff"] = {
+            "firmware_revision": 42,
+            "hardware_version": 3,
+            "oem_serial": "SN1",
+        }
+        with caplog.at_level(logging.DEBUG):
+            info = build_gateway_device_info(mock_coordinator, "aa:bb:cc:dd:ee:ff", "home_123")
+        fields = _fields(info)
+        assert fields["connections"] == {("mac", "aa:bb:cc:dd:ee:ff")}
+        assert fields["sw_version"] == "42"
+        assert fields["hw_version"] == "3"
+        assert fields["serial_number"] == "SN1"
+        assert "device infos are dataclasses" not in caplog.text
+
+    def test_thermostat(self, mock_coordinator, caplog):
+        mock_coordinator.devices["aa:bb:cc:dd:ee:01"] = {"firmware_revision": 7, "bridge": "gateway_001"}
+        with (
+            caplog.at_level(logging.DEBUG),
+            patch("custom_components.migo_netatmo.entity_device_info._resolve_via_device_id", return_value="gw_id"),
+        ):
+            info = build_thermostat_device_info(mock_coordinator, "aa:bb:cc:dd:ee:01", "home_123")
+        fields = _fields(info)
+        assert fields["connections"] == {("mac", "aa:bb:cc:dd:ee:01")}
+        assert fields["via_device_id"] == "gw_id"
+        assert fields["sw_version"] == "7"
+        assert "device infos are dataclasses" not in caplog.text
