@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- Device info no longer uses the dict-style access deprecated in Home Assistant 2026.12 (stops working in 2027.12).
+- Device info no longer uses the dict-style access deprecated in Home Assistant 2026.12 (stops working in 2027.12) (#48).
 
 ## [1.0.0] - 2026-10-05
 
