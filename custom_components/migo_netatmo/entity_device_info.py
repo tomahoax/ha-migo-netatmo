@@ -105,23 +105,28 @@ def build_gateway_device_info(
     must produce exactly this structure.
     """
     device_data = coordinator.devices.get(gateway_id, {})
-    info = DeviceInfo(
-        identifiers={(DOMAIN, gateway_id)},
-        name=f"{_home_name(coordinator, home_id)} Gateway",
-        manufacturer=MANUFACTURER,
-        model=DEVICE_TYPE_GATEWAY,
-    )
+    # Fields are gathered in a plain dict, then passed as keyword arguments:
+    # DeviceInfo is a TypedDict up to HA 2026.11 and a dataclass from 2026.12,
+    # whose dict-style access is deprecated (removed in 2027.12). The
+    # constructor call is the only form valid on both. Once the floor is
+    # >= 2026.12, annotate as dict[str, Any] or build directly.
+    kwargs: DeviceInfo = {
+        "identifiers": {(DOMAIN, gateway_id)},
+        "name": f"{_home_name(coordinator, home_id)} Gateway",
+        "manufacturer": MANUFACTURER,
+        "model": DEVICE_TYPE_GATEWAY,
+    }
     # Only when it really is a MAC. The thermostat builder below always checked;
     # this one did not, and registered whatever the API returned.
     if _looks_like_mac(gateway_id):
-        info["connections"] = {(CONNECTION_NETWORK_MAC, gateway_id)}
+        kwargs["connections"] = {(CONNECTION_NETWORK_MAC, gateway_id)}
     if firmware := device_data.get("firmware_revision"):
-        info["sw_version"] = str(firmware)
+        kwargs["sw_version"] = str(firmware)
     if hw_version := device_data.get("hardware_version"):
-        info["hw_version"] = str(hw_version)
+        kwargs["hw_version"] = str(hw_version)
     if serial := device_data.get("oem_serial"):
-        info["serial_number"] = serial
-    return info
+        kwargs["serial_number"] = serial
+    return DeviceInfo(**kwargs)
 
 
 def build_thermostat_device_info(
@@ -147,26 +152,27 @@ def build_thermostat_device_info(
     (once the gateway is registered) resolves it.
     """
     device_data = coordinator.devices.get(thermostat_id, {})
-    info = DeviceInfo(
-        identifiers={(DOMAIN, thermostat_id)},
-        name=f"{_home_name(coordinator, home_id)} Thermostat",
-        manufacturer=MANUFACTURER,
-        model=DEVICE_TYPE_THERMOSTAT,
-    )
+    kwargs: DeviceInfo = {
+        "identifiers": {(DOMAIN, thermostat_id)},
+        "name": f"{_home_name(coordinator, home_id)} Thermostat",
+        "manufacturer": MANUFACTURER,
+        "model": DEVICE_TYPE_THERMOSTAT,
+    }
 
     # Add MAC address connection if the device_id looks like a MAC address
     if _looks_like_mac(thermostat_id):
-        info["connections"] = {(CONNECTION_NETWORK_MAC, thermostat_id)}
+        kwargs["connections"] = {(CONNECTION_NETWORK_MAC, thermostat_id)}
 
-    # Link to the parent gateway device.
+    # Link to the parent gateway device. Never pass via_device_id=None: it
+    # would clear an existing parent link when the gateway lookup fails.
     if gateway_id := device_data.get("bridge"):
         via_device_id = _resolve_via_device_id(hass, config_entry_id, gateway_id)
         if via_device_id is not None:
-            info["via_device_id"] = via_device_id
+            kwargs["via_device_id"] = via_device_id
 
     if firmware := device_data.get("firmware_revision"):
-        info["sw_version"] = str(firmware)
-    return info
+        kwargs["sw_version"] = str(firmware)
+    return DeviceInfo(**kwargs)
 
 
 def build_home_fallback_device_info(
