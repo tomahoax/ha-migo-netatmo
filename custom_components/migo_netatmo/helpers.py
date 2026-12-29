@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
+from homeassistant.util.json import JsonArrayType, JsonObjectType
 
 from .const import (
     BOILER_MODE_DHW_ONLY,
@@ -241,6 +243,54 @@ def derive_boiler_mode(
 # =============================================================================
 
 MINUTES_PER_WEEK = 10080
+
+
+def weekly_transitions(schedule: Mapping[str, Any]) -> JsonArrayType:
+    """Resolve a fixed weekly timetable without exposing raw home or device data.
+
+    Args:
+        schedule: An active heating or domestic hot water schedule.
+
+    Returns:
+        Transitions sorted by local minutes since Monday midnight.
+
+    Raises:
+        ValueError: If a transition cannot be represented unambiguously.
+    """
+    if schedule.get("timetable_sunrise") or schedule.get("timetable_sunset") or not schedule.get("timetable"):
+        raise ValueError("Expected a fixed timetable")
+
+    heating = schedule["type"] == SCHEDULE_TYPE_THERM
+    zones = {zone["id"]: zone for zone in schedule["zones"]}
+    if len(zones) != len(schedule["zones"]) or any(type(key) is not int for key in zones):
+        raise ValueError("Invalid or duplicate zone")
+
+    changes: dict[int, JsonObjectType] = {}
+    targets: set[str] = set()
+    for row in schedule["timetable"]:
+        minute = row["m_offset"]
+        if type(minute) is not int or not 0 <= minute < MINUTES_PER_WEEK or minute in changes:
+            raise ValueError("Invalid or duplicate transition time")
+        if type(row["zone_id"]) is not int:
+            raise ValueError("Invalid zone reference")
+        zone = zones[row["zone_id"]]
+        (target,) = zone["rooms" if heating else "modules"]
+        if not isinstance(target["id"], str) or not target["id"]:
+            raise ValueError("Missing target")
+        targets.add(target["id"])
+        if heating:
+            temperature = target["therm_setpoint_temperature"]
+            if type(temperature) not in (int, float) or not math.isfinite(temperature):
+                raise ValueError("Invalid setpoint")
+            changes[minute] = {"minute_of_week": minute, "temperature": temperature}
+        else:
+            enabled = target["dhw_enabled"]
+            if not isinstance(enabled, bool):
+                raise ValueError("Invalid hot water setting")
+            changes[minute] = {"minute_of_week": minute, "enabled": enabled}
+    if len(targets) != 1:
+        raise ValueError("Multiple targets in one timetable")
+    return [changes[minute] for minute in sorted(changes)]
 
 
 def current_week_minutes(now: datetime | None = None) -> int:

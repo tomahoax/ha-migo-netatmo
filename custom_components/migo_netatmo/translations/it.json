@@ -69,7 +69,16 @@
       }
     }
   },
+  "services": {
+    "get_weekly_schedule": {
+      "name": "Leggi il programma settimanale",
+      "description": "Consulta gli orari di riscaldamento e acqua calda dell’ultimo aggiornamento."
+    }
+  },
   "exceptions": {
+    "unsupported_schedule": {
+      "message": "Impossibile leggere il programma attivo. Verifica che gli orari siano fissi e completi, con una sola stanza riscaldata e al massimo un modulo per l’acqua calda."
+    },
     "auth_failed": {
       "message": "Autenticazione con l'API MiGO non riuscita: {error}"
     },

@@ -69,7 +69,16 @@
       }
     }
   },
+  "services": {
+    "get_weekly_schedule": {
+      "name": "Obtener la programación semanal",
+      "description": "Consulta los horarios de calefacción y agua caliente de la última actualización."
+    }
+  },
   "exceptions": {
+    "unsupported_schedule": {
+      "message": "No se puede leer la programación activa. Comprueba que los horarios sean fijos y estén completos, con una sola habitación y como máximo un módulo de agua caliente."
+    },
     "auth_failed": {
       "message": "Error de autenticación con la API de MiGO: {error}"
     },

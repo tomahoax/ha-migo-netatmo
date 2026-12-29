@@ -6,14 +6,14 @@ import logging
 from typing import TYPE_CHECKING, override
 
 from homeassistant.components.select import SelectEntity
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN, SCHEDULE_TYPE_THERM
 from .entity import MigoHomeControlEntity
 from .entity_setup import register_dynamic_entities
-from .helpers import generate_unique_id
+from .helpers import generate_unique_id, get_event_schedule, weekly_transitions
 
 if TYPE_CHECKING:
     from . import MigoConfigEntry
@@ -87,6 +87,21 @@ class MigoScheduleSelect(MigoHomeControlEntity, SelectEntity):
             if schedule.get("type") == SCHEDULE_TYPE_THERM and schedule.get("selected"):
                 return schedule.get("name", f"Schedule {schedule.get('id')}")
         return None
+
+    async def async_get_weekly_schedule(self) -> ServiceResponse:
+        """Return the active week from the last completed coordinator refresh."""
+        home = self.coordinator.data.get("homes", {}).get(self._home_id, {})
+        try:
+            (heating,) = (
+                s for s in home.get("schedules", []) if s.get("type") == SCHEDULE_TYPE_THERM and s.get("selected")
+            )
+            water = get_event_schedule(home)
+            return {
+                "heating": weekly_transitions(heating),
+                "hot_water": weekly_transitions(water) if water is not None else None,
+            }
+        except (AttributeError, KeyError, OverflowError, TypeError, ValueError) as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unsupported_schedule") from err
 
     def _get_schedule_id_by_name(self, name: str) -> str | None:
         """Get schedule ID from its name."""

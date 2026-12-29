@@ -1,0 +1,5 @@
+get_weekly_schedule:
+  target:
+    entity:
+      integration: migo_netatmo
+      domain: select
