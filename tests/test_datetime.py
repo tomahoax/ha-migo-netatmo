@@ -15,6 +15,8 @@ from custom_components.migo_netatmo.datetime import MigoAwayReturnDateTime
 # mock_coordinator fixture lives in conftest.py, shared across test modules.
 
 
+# Keep the fixed December 2026 return times in the future.
+@pytest.mark.freeze_time("2026-12-01")
 class TestMigoAwayReturnDateTime:
     """Tests for the Away return date/time entity.
 
