@@ -88,11 +88,14 @@ scope=all_scopes
 ### POST `/api/homesdata`
 Retrieves the static configuration of homes (structure, schedules, modules).
 
+On a MiGo gateway, adding `detailed_config` to the same poll returned two settings absent from the ordinary response. The gateway module reports `heating_curve_slope` in tenths and `simple_heating_algo_deadband` as a zero-based step. A slope of 13 means 1.3 and a deadband of 0 means 0.1 °C. Each reported value supersedes the corresponding cached value for that gateway. Other gateways may omit either field.
+
 **Request:**
 ```json
 {
   "device_types": ["NAVaillant"],
   "sync_measurements": true,
+  "detailed_config": true,
   "app_identifier": "app_thermostat_sdbg",
   "home_id": null,
   "app_type": "app_thermostat_sdbg"
@@ -246,7 +249,7 @@ Retrieves real-time data (temperatures, states).
 | `dhw_enabled` | bool | DHW enabled |
 | `dhw_setpoint_endtime` | int | DHW boost end time (timestamp) |
 | `outdoor_temperature` | float | Outdoor temperature |
-| `simple_heating_algo_deadband` | int | Hysteresis deadband (see `/api/changeheatingalgo`) - documented, but **not seen in a live capture**; treat as unconfirmed |
+| `simple_heating_algo_deadband` | int | Read from detailed homesdata. Do not rely on homestatus for this field. |
 | `sequence_id` | int | Sequence ID |
 
 #### NAThermVaillant (Thermostat)
@@ -543,15 +546,7 @@ Sets the heating algorithm hysteresis threshold.
   - 1.6°C → `high_deadband = 15` (default)
   - 1.8°C → `high_deadband = 17`
   - 2.0°C → `high_deadband = 19`
-- Documented (not independently confirmed) to be returned in homestatus as
-  `simple_heating_algo_deadband` on the gateway module - **not present in a
-  live homestatus capture taken during later development**, reported
-  alongside the hysteresis number entity's read side not reflecting a
-  change made from the MiGo app. If a future capture confirms where the
-  live value actually lives (homestatus, getconfigs, or elsewhere), update
-  `number.py`'s `MigoHysteresisNumber._native_value_fallback` accordingly -
-  until then, treat this endpoint and entity as write-only in practice
-- To convert back, if this field is ever found: hysteresis = (`simple_heating_algo_deadband` + 1) / 10
+- Read the gateway module in detailed homesdata. Hysteresis = (`simple_heating_algo_deadband` + 1) / 10.
 
 ---
 

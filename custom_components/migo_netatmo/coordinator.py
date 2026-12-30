@@ -160,6 +160,14 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             # Fetch consumption data for all rooms
             await self._fetch_all_consumption()
 
+            # An optimistic write must not mask later app edits. Keep the
+            # fallback for each setting until that gateway reports it.
+            for module_id, device in self.devices.items():
+                if device.get("heating_curve") is not None:
+                    self.clear_cached_value(f"heating_curve_{module_id}")
+                if device.get("simple_heating_algo_deadband") is not None:
+                    self.clear_cached_value(f"hysteresis_{module_id}")
+
             _LOGGER.debug(
                 "MiGO data refresh complete: %d homes, %d rooms, %d devices",
                 len(self.homes),
@@ -367,6 +375,16 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             **status_data,
             "home_id": home_id,
         }
+
+        # Detailed homesdata names the slope differently from the existing
+        # number entity. Both use tenths. Zero is a valid value for either field.
+        device = self.devices[module_id]
+        slope = module.get("heating_curve_slope")
+        if type(slope) is int and 0 <= slope <= 50:
+            device["heating_curve"] = slope
+        deadband = device.get("simple_heating_algo_deadband")
+        if not isinstance(deadband, (int, float)) or isinstance(deadband, bool) or deadband not in range(20):
+            device.pop("simple_heating_algo_deadband", None)
 
     async def _fetch_all_consumption(self) -> None:
         """Fetch consumption data using device/module IDs.
