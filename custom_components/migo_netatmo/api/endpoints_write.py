@@ -516,6 +516,24 @@ class WriteEndpointsMixin:
         _LOGGER.debug("Setting manual setpoint duration=%s for home %s", duration, home_id)
         return await self._api_request(API_SETHOMEDATA_URL, data)
 
+    async def set_heating_algorithm(self, device_id: str, algorithm: str) -> dict[str, Any]:
+        """Select the heating algorithm.
+
+        Sent without algo_params, like the MiGo app, so the gateway keeps its
+        stored hysteresis threshold.
+
+        Args:
+            device_id: The gateway device ID.
+            algorithm: "simple_algo" (hysteresis) or "pid_algo" (advanced).
+
+        Returns:
+            The API response.
+        """
+        data = {"device_id": device_id, "algo_type": algorithm}
+
+        _LOGGER.debug("Setting heating algorithm=%s for device %s", algorithm, device_id)
+        return await self._api_request(API_CHANGEHEATINGALGO_URL, data)
+
     async def set_hysteresis(
         self,
         device_id: str,

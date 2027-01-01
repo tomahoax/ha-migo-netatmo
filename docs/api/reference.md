@@ -32,7 +32,7 @@ These endpoints are used by the MiGO app but are **not documented** in the offic
 | `/api/sethomedata` | Anticipation, manual setpoint duration, Away mode with an optional return time (`therm_mode`/`therm_mode_endtime`) |
 | `/api/changeheatingcurve` | Heating curve (slope) adjustment |
 | `/api/setheatingsystem` | Heating type configuration |
-| `/api/changeheatingalgo` | Hysteresis threshold |
+| `/api/changeheatingalgo` | Heating algorithm, hysteresis threshold |
 | `/api/getmeasure` | Historical data and boiler consumption |
 | `/syncapi/v1/setconfigs` | DHW temperature, temperature offset, DHW always-on |
 
@@ -93,6 +93,7 @@ Retrieves the static configuration of homes (structure, schedules, modules).
 {
   "device_types": ["NAVaillant"],
   "sync_measurements": true,
+  "detailed_config": true,
   "app_identifier": "app_thermostat_sdbg",
   "home_id": null,
   "app_type": "app_thermostat_sdbg"
@@ -121,6 +122,7 @@ Retrieves the static configuration of homes (structure, schedules, modules).
 | `id` | MAC address |
 | `type` | `NAVaillant` |
 | `subtype` | `NAEbusSdbg` |
+| `therm_heating_algorithm` | Heating algorithm: `simple_algo` (hysteresis) or `pid_algo` (advanced). Only returned with `"detailed_config": true` in the request |
 | `oem_serial` | OEM serial number |
 | `dhw_control` | DHW control type: `instantaneous` |
 | `reachable` | Connected or not |
@@ -512,9 +514,19 @@ Sets the heating curve (slope).
 ---
 
 ### POST `/api/changeheatingalgo`
-Sets the heating algorithm hysteresis threshold.
+Selects the heating algorithm, or sets the hysteresis threshold.
 
-**Request:**
+**Request - Select the algorithm:**
+```json
+{
+  "device_id": "<gateway_mac_address>",
+  "algo_type": "pid_algo"
+}
+```
+
+`algo_type` is `simple_algo` (hysteresis) or `pid_algo` (advanced). Without `algo_params` the gateway keeps its stored threshold. Read the result back from `therm_heating_algorithm` in `homesdata`.
+
+**Request - Set the hysteresis threshold** (always selects `simple_algo`):
 ```json
 {
   "device_id": "<gateway_mac_address>",

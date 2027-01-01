@@ -146,6 +146,13 @@
       }
     },
     "select": {
+      "heating_algorithm": {
+        "name": "Heating algorithm",
+        "state": {
+          "simple_algo": "Simple (hysteresis)",
+          "pid_algo": "Advanced (PID)"
+        }
+      },
       "schedule": {
         "name": "Active schedule"
       }

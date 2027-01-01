@@ -156,6 +156,7 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 ### Select
 
 - Active schedule
+- **Heating algorithm** - Gateway, simple (hysteresis) or advanced (PID), as in the MiGo app
 
 ## Configuration Options
 
