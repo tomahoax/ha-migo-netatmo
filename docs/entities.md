@@ -227,7 +227,7 @@ instead; see
 
 | Entity ID Pattern | Name | Range | Description |
 |-------------------|------|-------|-------------|
-| `number.migo_{room}_temperature_offset` | Temperature Offset | -5.0 to +5.0°C | Room temperature calibration |
+| `number.migo_{room}_temperature_offset` | Temperature Offset | -5.0 to +5.0°C | Room temperature calibration, in 0.1°C steps. Follows changes made in the MiGo app |
 
 ---
 

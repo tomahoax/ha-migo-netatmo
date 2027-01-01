@@ -95,8 +95,8 @@ class RoomConfig(TypedDict):
     name: NotRequired[str]
     type: NotRequired[str]  # "custom", "living_room", etc.
     module_ids: NotRequired[list[str]]
-    # Hardware sensor calibration, not the user-facing offset. The temperature
-    # offset number entity reads therm_setpoint_offset instead.
+    # Room calibration set in the MiGo app, surfaced by the temperature offset
+    # number entity.
     measure_offset_NAVaillant_temperature: NotRequired[float]
 
 
@@ -108,7 +108,7 @@ class RoomStatus(TypedDict):
     therm_setpoint_temperature: NotRequired[float]
     therm_setpoint_mode: NotRequired[str]  # "schedule", "manual", "home", "hg", "away"
     therm_setpoint_end_time: NotRequired[int]
-    # User-configured setpoint offset, surfaced by the temperature offset entity.
+    # Fallback for the temperature offset entity when homesdata has no calibration.
     therm_setpoint_offset: NotRequired[float]
     # Only reported by some hardware; the humidity sensor is gated on its
     # presence rather than declared unconditionally.

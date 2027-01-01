@@ -12,8 +12,10 @@ from ..const import (
     API_SETCONFIGS_URL,
     API_SETHEATINGSYSTEM_URL,
     API_SETHOMEDATA_URL,
+    API_SETROOMMEASUREOFFSET_URL,
     API_SETSTATE_URL,
     API_SWITCHHOMESCHEDULE_URL,
+    DEVICE_TYPE_GATEWAY,
     MODE_MANUAL,
 )
 
@@ -470,27 +472,18 @@ class WriteEndpointsMixin:
         Returns:
             The API response.
         """
-        # setconfigs's other calls (set_dhw_temperature, set_dhw_always_on) were
-        # confirmed via mitmproxy capture to need home_id at the root level, not
-        # just nested under home.id - this call was missing that root-level key,
-        # which is the likely reason it silently failed to take effect server-side
-        # (reported live: neither sets nor reads back the real value). home.id is
-        # kept too, matching the shape captured for this specific rooms variant.
+        # The room calibration has its own endpoint. setconfigs accepts a
+        # therm_setpoint_offset and answers ok, but nothing changes (issue #34).
         data = {
             "home_id": home_id,
-            "home": {
-                "id": home_id,
-                "rooms": [
-                    {
-                        "id": room_id,
-                        "therm_setpoint_offset": offset,
-                    }
-                ],
-            },
+            "room_id": room_id,
+            "device_type": DEVICE_TYPE_GATEWAY,
+            "data_type": "temperature",
+            "offset": offset,
         }
 
         _LOGGER.debug("Setting temperature offset=%s for room %s", offset, room_id)
-        return await self._api_request(API_SETCONFIGS_URL, data)
+        return await self._api_request(API_SETROOMMEASUREOFFSET_URL, data)
 
     async def set_manual_setpoint_duration(
         self,
