@@ -56,8 +56,13 @@ def _weekly_slots(home: Mapping[str, Any]) -> list[tuple[int, str]] | None:
             s for s in home.get("schedules", []) if s.get("type") == SCHEDULE_TYPE_THERM and s.get("selected")
         )
         weekly_transitions(schedule)  # Raises when the week is incomplete or ambiguous
-        titles = {zone["id"]: _title(zone) for zone in schedule["zones"]}
-        return sorted((row["m_offset"], titles[row["zone_id"]]) for row in schedule["timetable"])
+        zones = {zone["id"]: zone for zone in schedule["zones"]}
+        rows = sorted((row["m_offset"], row["zone_id"]) for row in schedule["timetable"])
+        # The app writes a row at Monday 00:00 even when Sunday's profile goes on.
+        # A row that changes nothing is not a new slot. With a single profile all
+        # week, the first row stays, for one slot a week.
+        changes = [row for before, row in zip(rows[-1:] + rows[:-1], rows, strict=True) if before[1] != row[1]]
+        return [(minute, _title(zones[zone_id])) for minute, zone_id in changes or rows[:1]]
     except AttributeError, IndexError, KeyError, TypeError, ValueError:
         return None
 

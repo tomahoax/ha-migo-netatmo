@@ -114,6 +114,35 @@ async def test_unsupported_schedule(hass, heating, init_integration, change) -> 
     assert err.value.translation_key == "unsupported_schedule"
 
 
+async def test_repeated_profile_is_one_slot(hass, heating, init_integration) -> None:
+    """The row at Monday 00:00 does not split the night that began on Sunday."""
+    heating["timetable"].insert(0, {"m_offset": 0, "zone_id": 1})
+    await init_integration.runtime_data.coordinator.async_refresh()
+    monday = datetime(2027, 1, 4, tzinfo=dt_util.DEFAULT_TIME_ZONE)
+
+    night, *_ = await _events(hass, monday, monday + timedelta(days=1))
+    assert night == (monday - timedelta(hours=2), monday + timedelta(hours=7), "Night · 18 °C")
+
+
+async def test_single_profile_all_week(hass, heating, init_integration) -> None:
+    """A week without any change is still shown, as one slot a week."""
+    heating["timetable"] = [{"m_offset": 0, "zone_id": 1}, {"m_offset": 420, "zone_id": 1}]
+    await init_integration.runtime_data.coordinator.async_refresh()
+    monday = datetime(2027, 1, 4, tzinfo=dt_util.DEFAULT_TIME_ZONE)
+
+    events = await _events(hass, monday, monday + timedelta(days=7))
+    assert events == [(monday, monday + timedelta(days=7), "Night · 18 °C")]
+
+
+@pytest.mark.parametrize("unused", [{"id": 9, "rooms": []}, {"id": 9, "rooms": [{"id": "room_456"}]}])
+async def test_unused_profile_is_ignored(hass, heating, init_integration, unused) -> None:
+    """An incomplete profile that the timetable never uses does not hide the calendar."""
+    heating["zones"].append(unused)
+    await init_integration.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(CALENDAR).state == "on"
+
+
 async def test_inactive_schedule_without_selected(hass, heating, homes_data_response, init_integration) -> None:
     """The API may leave `selected` out of a schedule that is not active."""
     homes_data_response["body"]["homes"][0]["schedules"].append({"id": "schedule_002", "name": "Eco", "type": "therm"})
