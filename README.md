@@ -159,6 +159,12 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 - Active schedule (see [Weekly scheduling](#weekly-scheduling) for finer control)
 - **Heating algorithm** - Gateway, simple (hysteresis) or advanced (PID), as in the MiGo app
 
+### Calendar
+
+- **Heating programme** - the active weekly schedule of the home, with the profile name and temperature of each time slot. It is read-only and shows what is scheduled, not a manual change, Boost or Away
+
+The calendar appears for a home with one heating room and a timetable with fixed times. Use it in calendar cards, or as a trigger for automations that should run when a slot starts.
+
 ### Read the weekly schedule
 
 To see when the heating or hot water will change next, run **MiGo (Netatmo) → Get weekly schedule** in Developer Tools → Actions. Select your **Active schedule** entity. The action reads the last completed update without contacting MiGo or changing the timetable.

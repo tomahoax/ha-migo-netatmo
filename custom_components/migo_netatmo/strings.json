@@ -96,6 +96,11 @@
     }
   },
   "entity": {
+    "calendar": {
+      "programme": {
+        "name": "Heating programme"
+      }
+    },
     "binary_sensor": {
       "boiler_status": {
         "name": "Boiler status"
