@@ -155,7 +155,7 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 
 ### Select
 
-- Active schedule
+- Active schedule (see [Weekly scheduling](#weekly-scheduling) for finer control)
 - **Heating algorithm** - Gateway, simple (hysteresis) or advanced (PID), as in the MiGo app
 
 ## Configuration Options
@@ -418,6 +418,22 @@ template:
 Adjust the entity ID: the example uses this integration's default naming,
 `<home>_<device>_...`, and yours will differ if your home or gateway is named
 differently. Check it in **Developer tools** → **States**.
+
+## Weekly scheduling
+
+The *Active schedule* select switches between the schedules you created in the MiGo app. This integration does not edit their content. To build a more detailed weekly programme in Home Assistant, use one of these integrations with your MiGo `climate` entity:
+
+- [Velair](https://github.com/cgonfer/velair) has a weekly schedule editor for existing `climate` entities, with profiles and templates.
+- [Versatile Thermostat](https://www.versatile-thermostat.org) adds presets and presence, window and motion management on top of a `climate` entity (its `over_climate` type). Its documentation recommends a separate [graphical scheduler](https://github.com/jmcollin78/versatile_thermostat/blob/main/documentation/en/additions.md#a-graphical-scheduler-recommended) for weekly programmes.
+
+Before you start, keep in mind how MiGo handles a temperature set from Home Assistant:
+
+- It is temporary. It ends after the *Manual setpoint duration* (5 minutes to 12 hours), then MiGo goes back to its own active schedule. Set this duration to its maximum of 720 minutes.
+- A time slot longer than 12 hours needs its temperature sent again. You can also select a MiGo schedule with a single constant temperature, so that the fallback value is one you chose.
+- Use only one scheduler per `climate` entity. Two of them would overwrite each other's temperatures.
+- Hot water keeps following the schedule set in the MiGo app.
+
+These are independent projects. Report scheduling problems to them, and problems with the MiGo entities here.
 
 ## Automation Examples
 

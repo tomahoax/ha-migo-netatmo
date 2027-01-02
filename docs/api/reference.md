@@ -670,6 +670,13 @@ Sets the temperature offset (calibration) of a room.
 ### POST `/api/synchomeschedule`
 Modifies a schedule (zones, temperatures, times).
 
+This integration does not call this endpoint. The notes below were reported and tested by users in [issue #38](https://github.com/tomahoax/ha-migo-netatmo/issues/38), on homes with one heating room and linked heating and hot water schedules:
+
+- One edit in the app sends two JSON requests: the active `event` schedule (hot water) first, then the active `therm` schedule (heating). Each has its own `schedule_id` and the same `home_id`.
+- `zones` and `timetable` are JSON arrays, not JSON-encoded strings.
+- Keep the existing `away_temp` and `hg_temp` values.
+- An `ok` response does not prove that the change was saved. Read `homesdata` again and compare both timetables.
+
 **Request - Heating Schedule (type: therm):**
 ```json
 {

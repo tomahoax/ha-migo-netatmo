@@ -236,7 +236,7 @@ instead; see
 | Entity ID Pattern | Name | Options | Description |
 |-------------------|------|---------|-------------|
 | `select.migo_{home}_heating_algorithm` | Heating Algorithm | Simple (hysteresis), Advanced (PID) | Same choice as in the MiGo app. Only created when the gateway reports its algorithm. With the advanced one, the hysteresis threshold has no effect and is unavailable |
-| `select.migo_{home}_schedule` | Active Schedule | (Your configured schedules) | Switch between schedules |
+| `select.migo_{home}_schedule` | Active Schedule | (Your configured schedules) | Switch between schedules. To build a weekly programme in Home Assistant, see [Weekly scheduling](../README.md#weekly-scheduling) |
 
 ---
 
