@@ -39,7 +39,7 @@ dev = [
     # uses keys such as strict_bytes that only exist in mypy 2.x, and mypy
     # hard-fails on an unrecognised config key. Pinning also keeps the
     # pre-commit hook and the CI job on the same checker.
-    "mypy==2.3.0",
+    "mypy==2.5.0",
 ]
 
 [project.urls]
