@@ -214,8 +214,8 @@ instead; see
 | Entity ID Pattern | Name | Range | Description |
 |-------------------|------|-------|-------------|
 | `number.migo_{home}_dhw_temperature` | DHW Temperature | 45-60°C | Hot water temperature setpoint |
-| `number.migo_{home}_hysteresis` | Hysteresis Threshold | 0.1-2.0°C | Heating algorithm threshold |
-| `number.migo_{home}_heating_curve` | Heating Curve | 0.0-5.0 | Heating curve slope adjustment. Write-only: never echoed back by the API, so this always shows either what was last set from Home Assistant or `DEFAULT_HEATING_CURVE` (`const.py`) - never the boiler's real current value on its own |
+| `number.migo_{home}_hysteresis` | Hysteresis Threshold | 0.1-2.0°C | Heating algorithm threshold. Follows changes made in the MiGo app. If the gateway does not report it, shows the last known value (restored after a restart), or `unknown` |
+| `number.migo_{home}_heating_curve` | Heating Curve | 0.0-5.0 | Heating curve slope adjustment. Follows changes made in the MiGo app. If the gateway does not report it, shows the last known value (restored after a restart), or `unknown` |
 
 ### Home Controls
 
@@ -227,7 +227,7 @@ instead; see
 
 | Entity ID Pattern | Name | Range | Description |
 |-------------------|------|-------|-------------|
-| `number.migo_{room}_temperature_offset` | Temperature Offset | -5.0 to +5.0°C | Room temperature calibration |
+| `number.migo_{room}_temperature_offset` | Temperature Offset | -5.0 to +5.0°C | Room temperature calibration, in 0.1°C steps. Follows changes made in the MiGo app |
 
 ---
 
@@ -235,7 +235,8 @@ instead; see
 
 | Entity ID Pattern | Name | Options | Description |
 |-------------------|------|---------|-------------|
-| `select.migo_{home}_schedule` | Active Schedule | (Your configured schedules) | Switch between schedules |
+| `select.migo_{home}_heating_algorithm` | Heating Algorithm | Simple (hysteresis), Advanced (PID) | Same choice as in the MiGo app. Only created when the gateway reports its algorithm. With the advanced one, the hysteresis threshold has no effect and is unavailable |
+| `select.migo_{home}_schedule` | Active Schedule | (Your configured schedules) | Switch between schedules. To build a weekly programme in Home Assistant, see [Weekly scheduling](../README.md#weekly-scheduling) |
 
 ---
 

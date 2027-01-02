@@ -22,8 +22,13 @@ API_SETHOMEDATA_URL: Final = f"{API_BASE_URL}/api/sethomedata"
 API_SWITCHHOMESCHEDULE_URL: Final = f"{API_BASE_URL}/api/switchhomeschedule"
 API_CHANGEHEATINGCURVE_URL: Final = f"{API_BASE_URL}/api/changeheatingcurve"
 API_SETHEATINGSYSTEM_URL: Final = f"{API_BASE_URL}/api/setheatingsystem"
+API_SETROOMMEASUREOFFSET_URL: Final = f"{API_BASE_URL}/api/setroommeasureoffset"
 API_SETCONFIGS_URL: Final = f"{API_BASE_URL}/syncapi/v1/setconfigs"
 API_CHANGEHEATINGALGO_URL: Final = f"{API_BASE_URL}/api/changeheatingalgo"
+# algo_type values, as sent by the MiGo app and echoed back in homesdata
+HEATING_ALGO_SIMPLE: Final = "simple_algo"
+HEATING_ALGO_PID: Final = "pid_algo"
+HEATING_ALGORITHMS: Final = [HEATING_ALGO_SIMPLE, HEATING_ALGO_PID]
 API_GETMEASURE_URL: Final = f"{API_BASE_URL}/api/getmeasure"
 API_GETCONFIGS_URL: Final = f"{API_BASE_URL}/syncapi/v1/getconfigs"
 
@@ -151,7 +156,7 @@ MANUAL_SETPOINT_DURATION_STEP: Final = 5  # 5 minutes
 # Temperature offset
 TEMP_OFFSET_MIN: Final = -5.0
 TEMP_OFFSET_MAX: Final = 5.0
-TEMP_OFFSET_STEP: Final = 0.5
+TEMP_OFFSET_STEP: Final = 0.1
 
 # DHW temperature
 DHW_TEMP_MIN: Final = 45
@@ -169,13 +174,6 @@ HYSTERESIS_STEP: Final = 0.1
 HEATING_CURVE_MIN: Final = 0.0
 HEATING_CURVE_MAX: Final = 5.0
 HEATING_CURVE_STEP: Final = 0.1
-# No universal factory default exists for this value - it's installation-
-# specific (heating type, radiator sizing, ...) and never echoed back by any
-# API endpoint this integration calls (homesdata/homestatus/getconfigs all
-# confirmed, via a live debug-log capture, not to carry it). This is simply
-# the value MigoHeatingCurveNumber's no-data fallback uses - set per the
-# user's own calibrated value, not a Netatmo/Saunier Duval constant.
-DEFAULT_HEATING_CURVE: Final = 2.6
 
 # =============================================================================
 # Timing Constants
@@ -205,5 +203,4 @@ CONF_UPDATE_INTERVAL: Final = "update_interval"
 DEFAULT_MANUAL_SETPOINT_DURATION: Final = 180  # 3 hours in minutes
 DEFAULT_BOOST_DURATION: Final = 60  # 1 hour in minutes
 DEFAULT_DHW_TEMPERATURE: Final = 60  # °C
-DEFAULT_HYSTERESIS: Final = 1.6  # °C (deadband=15)
 DEFAULT_TEMP_OFFSET: Final = 0.0  # °C

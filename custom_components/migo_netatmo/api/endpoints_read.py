@@ -48,6 +48,7 @@ class ReadEndpointsMixin:
         data = {
             "device_types": [DEVICE_TYPE_GATEWAY],
             "sync_measurements": True,
+            "detailed_config": True,
             "app_identifier": APP_IDENTIFIER,
             "home_id": None,
             "app_type": APP_TYPE,

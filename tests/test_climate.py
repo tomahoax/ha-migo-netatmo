@@ -52,11 +52,17 @@ class TestMigoClimate:
 
     def test_current_temperature(self, climate):
         """Test current temperature property."""
-        assert climate.current_temperature == 21.5
+        assert climate.native_current_temperature == 21.5
 
     def test_target_temperature(self, climate):
         """Test target temperature property."""
-        assert climate.target_temperature == 20.0
+        assert climate.native_target_temperature == 20.0
+
+    def test_provides_native_temperature_api(self, climate):
+        """The entity serves its temperatures through the native_* members."""
+        assert climate._attr_native_temperature_unit == "°C"
+        assert climate.native_current_temperature == 21.5
+        assert climate.native_target_temperature == 20.0
 
     def test_hvac_mode_schedule(self, climate):
         """Test HVAC mode in schedule mode."""
@@ -133,6 +139,21 @@ class TestMigoClimate:
 
         climate._api.set_temperature.assert_called_once()
         climate.coordinator.async_request_refresh.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_set_temperature_resets_control_mode_first(self, climate):
+        """set_temperature first resets temperature_control_mode to heating.
+
+        Otherwise a leftover DHW-only ("cooling") keeps the boiler from heating.
+        """
+        order: list[str] = []
+        climate._api.set_temperature_control_mode.side_effect = lambda **kw: order.append("mode") or {"status": "ok"}
+        climate._api.set_temperature.side_effect = lambda **kw: order.append("temp") or {"status": "ok"}
+
+        await climate.async_set_temperature(temperature=22.0)
+
+        climate._api.set_temperature_control_mode.assert_called_once_with(home_id="home_123", mode="heating")
+        assert order == ["mode", "temp"]
 
     @pytest.mark.asyncio
     async def test_set_hvac_mode_heat(self, climate, mock_coordinator):

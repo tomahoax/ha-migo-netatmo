@@ -6,14 +6,16 @@ import logging
 from typing import TYPE_CHECKING, override
 
 from homeassistant.components.select import SelectEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, ServiceResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, SCHEDULE_TYPE_THERM
-from .entity import MigoHomeControlEntity
+from .const import DEVICE_TYPE_GATEWAY, DOMAIN, HEATING_ALGORITHMS, SCHEDULE_TYPE_THERM
+from .entity import MigoGatewayControlEntity, MigoHomeControlEntity
+from .entity_mixin import _MigoCachedValueMixin
 from .entity_setup import register_dynamic_entities
-from .helpers import generate_unique_id, get_event_schedule, weekly_transitions
+from .helpers import generate_unique_id, get_devices_by_type, get_event_schedule, weekly_transitions
 
 if TYPE_CHECKING:
     from . import MigoConfigEntry
@@ -52,6 +54,22 @@ async def async_setup_entry(
         async_add_entities,
         get_current_ids=lambda: coordinator.homes,
         create_entities=_schedule_select,
+    )
+
+    # Only for a gateway that reports its algorithm, so the select never has
+    # to guess a state.
+    register_dynamic_entities(
+        entry,
+        coordinator,
+        async_add_entities,
+        get_current_ids=lambda: [
+            device_id
+            for device_id, device in get_devices_by_type(coordinator, DEVICE_TYPE_GATEWAY).items()
+            if device.get("therm_heating_algorithm") in HEATING_ALGORITHMS
+        ],
+        create_entities=lambda device_id: [
+            MigoHeatingAlgorithmSelect(coordinator=coordinator, device_id=device_id, api=data.api)
+        ],
     )
 
 
@@ -136,3 +154,45 @@ class MigoScheduleSelect(MigoHomeControlEntity, SelectEntity):
             schedule_id=schedule_id,
         )
         _LOGGER.debug("Schedule switched to %s for home %s", option, self._home_id)
+
+
+class MigoHeatingAlgorithmSelect(_MigoCachedValueMixin, MigoGatewayControlEntity, SelectEntity):
+    """MiGO heating algorithm select entity."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "heating_algorithm"
+    _attr_options = HEATING_ALGORITHMS
+
+    def __init__(
+        self,
+        coordinator: MigoDataUpdateCoordinator,
+        device_id: str,
+        api: MigoApi,
+    ) -> None:
+        """Initialize the heating algorithm select entity."""
+        super().__init__(coordinator, device_id, api)
+        self._attr_unique_id = generate_unique_id("heating_algorithm", device_id)
+
+    @property
+    @override
+    def _cache_key(self) -> str:
+        """Return the cache key for this entity."""
+        return f"heating_algorithm_{self._device_id}"
+
+    @property
+    @override
+    def current_option(self) -> str | None:
+        """Return the algorithm reported by the gateway."""
+        algorithm = self._resolve_cached_value(lambda: self._device_data.get("therm_heating_algorithm"))
+        return algorithm if algorithm in HEATING_ALGORITHMS else None
+
+    @override
+    async def async_select_option(self, option: str) -> None:
+        """Change the heating algorithm."""
+        await self._call_api_optimistically(
+            self._api.set_heating_algorithm,
+            cache_key=self._cache_key,
+            optimistic_value=option,
+            device_id=self._device_id,
+            algorithm=option,
+        )

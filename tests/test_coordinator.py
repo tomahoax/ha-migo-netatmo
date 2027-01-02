@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -10,6 +10,57 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from custom_components.migo_netatmo.api import MigoApiError, MigoAuthError
 from custom_components.migo_netatmo.coordinator import MigoDataUpdateCoordinator
+from custom_components.migo_netatmo.number import MigoHeatingCurveNumber, MigoHysteresisNumber
+
+
+async def test_heating_settings_per_gateway(coordinator, homes_data_response, mock_api):
+    """App edits supersede cached settings only on the gateway that reports them."""
+    home = homes_data_response["body"]["homes"][0]
+    gateway = home["modules"][0]
+    gateway.update(heating_curve_slope=13, simple_heating_algo_deadband=0)
+    home["modules"].append({"id": "other", "type": "NAVaillant"})
+    for key in ("gateway_001", "other"):
+        coordinator.set_cached_value(f"heating_curve_{key}", 2.2)
+        coordinator.set_cached_value(f"hysteresis_{key}", 0.6)
+    curve = MigoHeatingCurveNumber(coordinator, home["id"], "gateway_001", mock_api)
+    threshold = MigoHysteresisNumber(coordinator, home["id"], "gateway_001", mock_api)
+    await coordinator._async_update_data()
+    assert curve.native_value == 1.3
+    assert threshold.native_value == 0.1
+    assert coordinator.get_cached_value("heating_curve_other") == 2.2
+    assert coordinator.get_cached_value("hysteresis_other") == 0.6
+
+    gateway.update(heating_curve_slope=0, simple_heating_algo_deadband=4)
+    await coordinator._async_update_data()
+    assert curve.native_value == 0.0
+    assert threshold.native_value == 0.5
+
+    gateway.update(heating_curve_slope="bad", simple_heating_algo_deadband=False)
+    coordinator.set_cached_value("heating_curve_gateway_001", 1.2)
+    coordinator.set_cached_value("hysteresis_gateway_001", 0.3)
+    await coordinator._async_update_data()
+    assert curve.native_value == 1.2
+    assert threshold.native_value == 0.3
+
+
+async def test_failed_refresh_keeps_data_and_cache(coordinator, homes_data_response, mock_api):
+    """A refresh failing midway changes neither the published data nor the optimistic cache."""
+    gateway = homes_data_response["body"]["homes"][0]["modules"][0]
+    gateway["heating_curve_slope"] = 13
+    await coordinator._async_update_data()
+    devices = coordinator.devices
+    coordinator.set_cached_value("heating_curve_gateway_001", 2.2)
+
+    gateway["heating_curve_slope"] = 20
+    with (
+        patch.object(coordinator, "_fetch_all_consumption", side_effect=MigoApiError("outage")),
+        pytest.raises(UpdateFailed),
+    ):
+        await coordinator._async_update_data()
+
+    assert coordinator.devices is devices
+    assert coordinator.devices["gateway_001"]["heating_curve"] == 13
+    assert coordinator.get_cached_value("heating_curve_gateway_001") == 2.2
 
 
 class TestMigoDataUpdateCoordinator:
@@ -31,6 +82,46 @@ class TestMigoDataUpdateCoordinator:
         assert len(coordinator.homes) == 1
         assert len(coordinator.rooms) == 1
         assert len(coordinator.devices) == 2
+
+    @pytest.mark.asyncio
+    async def test_failed_refresh_keeps_previous_data(
+        self,
+        coordinator: MigoDataUpdateCoordinator,
+        mock_api: MagicMock,
+    ) -> None:
+        """A refresh failing mid-way leaves the previous homes/rooms/devices intact."""
+        await coordinator._async_update_data()
+        homes, rooms, devices = coordinator.homes, coordinator.rooms, coordinator.devices
+        snapshot = (dict(homes), dict(rooms), dict(devices))
+        assert rooms and devices
+
+        mock_api.get_home_status = AsyncMock(side_effect=MigoAuthError("expired"))
+        with pytest.raises(ConfigEntryAuthFailed):
+            await coordinator._async_update_data()
+
+        assert (coordinator.homes, coordinator.rooms, coordinator.devices) == snapshot
+
+    @pytest.mark.asyncio
+    async def test_stores_unchanged_while_refresh_in_flight(
+        self,
+        coordinator: MigoDataUpdateCoordinator,
+        mock_api: MagicMock,
+    ) -> None:
+        """Entities reading between the refresh's awaits still see the previous data."""
+        await coordinator._async_update_data()
+        before = (coordinator.homes, coordinator.rooms, coordinator.devices)
+        seen: list[tuple[int, int, int]] = []
+        original = mock_api.get_configs
+
+        async def spy(*args, **kwargs):
+            seen.append((len(coordinator.homes), len(coordinator.rooms), len(coordinator.devices)))
+            return await original(*args, **kwargs)
+
+        mock_api.get_configs = spy
+        await coordinator._async_update_data()
+
+        assert seen == [(1, 1, 2)]
+        assert coordinator.rooms is not before[1]  # swapped for the new dict afterwards
 
     @pytest.mark.asyncio
     async def test_update_data_invalid_response(

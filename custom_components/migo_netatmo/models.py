@@ -95,8 +95,8 @@ class RoomConfig(TypedDict):
     name: NotRequired[str]
     type: NotRequired[str]  # "custom", "living_room", etc.
     module_ids: NotRequired[list[str]]
-    # Hardware sensor calibration, not the user-facing offset. The temperature
-    # offset number entity reads therm_setpoint_offset instead.
+    # Room calibration set in the MiGo app, surfaced by the temperature offset
+    # number entity.
     measure_offset_NAVaillant_temperature: NotRequired[float]
 
 
@@ -108,7 +108,7 @@ class RoomStatus(TypedDict):
     therm_setpoint_temperature: NotRequired[float]
     therm_setpoint_mode: NotRequired[str]  # "schedule", "manual", "home", "hg", "away"
     therm_setpoint_end_time: NotRequired[int]
-    # User-configured setpoint offset, surfaced by the temperature offset entity.
+    # Fallback for the temperature offset entity when homesdata has no calibration.
     therm_setpoint_offset: NotRequired[float]
     # Only reported by some hardware; the humidity sensor is gated on its
     # presence rather than declared unconditionally.
@@ -159,8 +159,12 @@ class ModuleConfig(TypedDict):
 
     # Gateway specific, type NAVaillant
     subtype: NotRequired[str]  # "NAEbusSdbg"
+    # Only returned when homesdata is called with detailed_config
+    therm_heating_algorithm: NotRequired[str]  # "simple_algo" or "pid_algo"
     oem_serial: NotRequired[str]
     dhw_control: NotRequired[str]  # "instantaneous"
+    heating_curve_slope: NotRequired[int]
+    simple_heating_algo_deadband: NotRequired[int]
 
     # Thermostat specific, type NAThermVaillant
     room_id: NotRequired[str]
@@ -235,6 +239,7 @@ class ModuleData(TypedDict):
     subtype: NotRequired[str]
     oem_serial: NotRequired[str]
     dhw_control: NotRequired[str]
+    therm_heating_algorithm: NotRequired[str]
     wifi_strength: NotRequired[int]
     hardware_version: NotRequired[int]
     boiler_id: NotRequired[str]
@@ -244,12 +249,7 @@ class ModuleData(TypedDict):
     outdoor_temperature: NotRequired[float]
     # dhw_always_on is undocumented by Netatmo, confirmed via a live
     # debug-log capture, and does share /syncapi/v1/getconfigs with
-    # dhw_setpoint_temperature below. simple_heating_algo_deadband and
-    # heating_curve were assumed to share that same source, but a later
-    # live getconfigs capture didn't actually contain either of them -
-    # kept declared here in case a future capture proves otherwise, but
-    # in practice neither is populated by any endpoint this integration
-    # calls today (see docs/api/reference.md's note on both).
+    # dhw_setpoint_temperature below.
     dhw_always_on: NotRequired[bool]
 
     # Thermostat specific
@@ -262,6 +262,9 @@ class ModuleData(TypedDict):
 
     # From getconfigs
     dhw_setpoint_temperature: NotRequired[float]
+
+    # Detailed homesdata. heating_curve is the normalized slope in tenths.
+    heating_curve_slope: NotRequired[int]
     simple_heating_algo_deadband: NotRequired[float]
     heating_curve: NotRequired[float]
 
