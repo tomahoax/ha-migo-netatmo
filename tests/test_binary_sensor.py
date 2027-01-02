@@ -43,6 +43,25 @@ class TestMigoGatewayBinarySensor:
         sensor_without_error = MigoGatewayBinarySensor(mock_coordinator, "gateway_001", description)
         assert sensor_without_error.is_on is None
 
+    @pytest.mark.parametrize(
+        ("errors", "expected"),
+        [
+            ([], [False, False, False]),
+            (["maintenance", "water_pressure"], [True, True, False]),
+            (["boiler_error_internal"], [False, False, True]),
+            (["some_other_error"], [False, False, False]),
+            (None, [None, None, None]),
+        ],
+    )
+    def test_each_warning_has_its_own_sensor(self, mock_coordinator, errors, expected) -> None:
+        """Warnings are told apart, and stay unknown when the gateway reports no list."""
+        mock_coordinator.devices["gateway_001"]["boiler_error"] = errors
+        sensors = {d.key: MigoGatewayBinarySensor(mock_coordinator, "gateway_001", d) for d in GATEWAY_BINARY_SENSORS}
+
+        warnings = ("maintenance", "water_pressure", "boiler_error_internal")
+        assert [sensors[key].is_on for key in warnings] == expected
+        assert sensors["boiler_error"].is_on is (None if errors is None else bool(errors))
+
 
 class TestMigoThermostatBinarySensor:
     """Tests for thermostat-attached binary sensors (boiler_status, reachable)."""

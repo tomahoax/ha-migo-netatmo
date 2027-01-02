@@ -103,6 +103,15 @@
       "boiler_error": {
         "name": "Errore caldaia"
       },
+      "maintenance": {
+        "name": "Manutenzione necessaria"
+      },
+      "water_pressure": {
+        "name": "Avviso pressione acqua"
+      },
+      "boiler_error_internal": {
+        "name": "Guasto interno della caldaia"
+      },
       "reachable": {
         "name": "Dispositivo raggiungibile"
       },
