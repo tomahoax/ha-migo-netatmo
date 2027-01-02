@@ -169,6 +169,20 @@
       }
     },
     "select": {
+      "heating_type": {
+        "name": "Sistema di riscaldamento",
+        "state": {
+          "radiator": "Radiatori",
+          "subfloor": "Pavimento radiante"
+        }
+      },
+      "dhw_storage": {
+        "name": "Sistema acqua calda",
+        "state": {
+          "instantaneous": "Istantaneo",
+          "water_tank": "Accumulo"
+        }
+      },
       "heating_algorithm": {
         "name": "Algoritmo di riscaldamento",
         "state": {

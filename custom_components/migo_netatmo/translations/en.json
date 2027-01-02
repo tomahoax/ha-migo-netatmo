@@ -169,6 +169,20 @@
       }
     },
     "select": {
+      "heating_type": {
+        "name": "Heating system",
+        "state": {
+          "radiator": "Radiators",
+          "subfloor": "Underfloor heating"
+        }
+      },
+      "dhw_storage": {
+        "name": "Hot water system",
+        "state": {
+          "instantaneous": "Instantaneous",
+          "water_tank": "Storage tank"
+        }
+      },
       "heating_algorithm": {
         "name": "Heating algorithm",
         "state": {

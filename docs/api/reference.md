@@ -127,7 +127,7 @@ On a MiGo gateway, adding `detailed_config` to the same poll returned two settin
 | `subtype` | `NAEbusSdbg` |
 | `therm_heating_algorithm` | Heating algorithm: `simple_algo` (hysteresis) or `pid_algo` (advanced). Only returned with `"detailed_config": true` in the request |
 | `oem_serial` | OEM serial number |
-| `dhw_control` | DHW control type: `instantaneous` |
+| `dhw_control` | DHW control type: `instantaneous` or `water_tank` |
 | `reachable` | Connected or not |
 | `modules_bridged` | List of connected thermostats |
 
@@ -484,7 +484,7 @@ Sets the heating system type.
 ```json
 {
   "device_id": "<gateway_mac_address>",
-  "heating_type": "radiator|convector|floor_heating|unknown"
+  "heating_type": "radiator|subfloor"
 }
 ```
 
@@ -492,8 +492,7 @@ Sets the heating system type.
 | Type | Description |
 |------|-------------|
 | `radiator` | Radiators |
-| `convector` | Convector heaters |
-| `floor_heating` | Floor heating |
+| `subfloor` | Underfloor heating |
 | `unknown` | Unknown/Not set |
 
 ---

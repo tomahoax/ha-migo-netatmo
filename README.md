@@ -158,6 +158,10 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 
 - Active schedule (see [Weekly scheduling](#weekly-scheduling) for finer control)
 - **Heating algorithm** - Gateway, simple (hysteresis) or advanced (PID), as in the MiGo app
+- **Heating system** - Gateway, radiators or underfloor heating (disabled by default)
+- **Hot water system** - Gateway, instantaneous or storage tank (disabled by default)
+
+The two system settings describe the equipment that is installed. Enable them only if you need to correct what MiGo has stored.
 
 ### Calendar
 

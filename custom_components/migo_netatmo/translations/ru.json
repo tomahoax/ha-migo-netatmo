@@ -169,6 +169,20 @@
       }
     },
     "select": {
+      "heating_type": {
+        "name": "Система отопления",
+        "state": {
+          "radiator": "Радиаторы",
+          "subfloor": "Тёплый пол"
+        }
+      },
+      "dhw_storage": {
+        "name": "Система горячего водоснабжения",
+        "state": {
+          "instantaneous": "Проточная",
+          "water_tank": "Накопительная"
+        }
+      },
       "heating_algorithm": {
         "name": "Алгоритм отопления",
         "state": {

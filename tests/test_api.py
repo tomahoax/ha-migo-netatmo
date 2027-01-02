@@ -679,10 +679,10 @@ class TestMigoApiControlMethods:
         """set_heating_type posts device_id and heating_type."""
         api = self._make_api()
 
-        await api.set_heating_type(device_id="gateway_001", heating_type="floor_heating")
+        await api.set_heating_type(device_id="gateway_001", heating_type="subfloor")
 
         api._api_request.assert_awaited_once_with(
-            API_SETHEATINGSYSTEM_URL, {"device_id": "gateway_001", "heating_type": "floor_heating"}
+            API_SETHEATINGSYSTEM_URL, {"device_id": "gateway_001", "heating_type": "subfloor"}
         )
 
     @pytest.mark.asyncio

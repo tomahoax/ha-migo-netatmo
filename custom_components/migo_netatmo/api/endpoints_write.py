@@ -335,7 +335,7 @@ class WriteEndpointsMixin:
 
         Args:
             device_id: The gateway device ID.
-            heating_type: The heating type (radiators, convector, floor_heating, unknown).
+            heating_type: The heating type (radiator or subfloor).
 
         Returns:
             The API response.

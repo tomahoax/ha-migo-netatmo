@@ -162,7 +162,7 @@ class ModuleConfig(TypedDict):
     # Only returned when homesdata is called with detailed_config
     therm_heating_algorithm: NotRequired[str]  # "simple_algo" or "pid_algo"
     oem_serial: NotRequired[str]
-    dhw_control: NotRequired[str]  # "instantaneous"
+    dhw_control: NotRequired[str]  # "instantaneous" or "water_tank"
     heating_curve_slope: NotRequired[int]
     simple_heating_algo_deadband: NotRequired[int]
 
