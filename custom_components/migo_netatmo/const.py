@@ -22,6 +22,7 @@ API_SETHOMEDATA_URL: Final = f"{API_BASE_URL}/api/sethomedata"
 API_SWITCHHOMESCHEDULE_URL: Final = f"{API_BASE_URL}/api/switchhomeschedule"
 API_CHANGEHEATINGCURVE_URL: Final = f"{API_BASE_URL}/api/changeheatingcurve"
 API_SETHEATINGSYSTEM_URL: Final = f"{API_BASE_URL}/api/setheatingsystem"
+API_SETROOMMEASUREOFFSET_URL: Final = f"{API_BASE_URL}/api/setroommeasureoffset"
 API_SETCONFIGS_URL: Final = f"{API_BASE_URL}/syncapi/v1/setconfigs"
 API_CHANGEHEATINGALGO_URL: Final = f"{API_BASE_URL}/api/changeheatingalgo"
 API_GETMEASURE_URL: Final = f"{API_BASE_URL}/api/getmeasure"
@@ -151,7 +152,7 @@ MANUAL_SETPOINT_DURATION_STEP: Final = 5  # 5 minutes
 # Temperature offset
 TEMP_OFFSET_MIN: Final = -5.0
 TEMP_OFFSET_MAX: Final = 5.0
-TEMP_OFFSET_STEP: Final = 0.5
+TEMP_OFFSET_STEP: Final = 0.1
 
 # DHW temperature
 DHW_TEMP_MIN: Final = 45

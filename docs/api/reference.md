@@ -34,7 +34,8 @@ These endpoints are used by the MiGO app but are **not documented** in the offic
 | `/api/setheatingsystem` | Heating type configuration |
 | `/api/changeheatingalgo` | Hysteresis threshold |
 | `/api/getmeasure` | Historical data and boiler consumption |
-| `/syncapi/v1/setconfigs` | DHW temperature, temperature offset, DHW always-on |
+| `/api/setroommeasureoffset` | Temperature offset (room calibration) |
+| `/syncapi/v1/setconfigs` | DHW temperature, DHW always-on |
 
 ### Why `/api/setstate` Instead of `/api/setroomthermpoint`?
 
@@ -622,20 +623,6 @@ Sets module or room configuration.
 }
 ```
 
-**Request - Set Temperature Offset:**
-```json
-{
-  "home_id": "<home_id>",
-  "home": {
-    "id": "<home_id>",
-    "rooms": [{
-      "id": "<room_id>",
-      "therm_setpoint_offset": -1.5
-    }]
-  }
-}
-```
-
 **Notes for DHW Temperature:**
 - Range: 45-65°C
 
@@ -646,16 +633,26 @@ Sets module or room configuration.
   "Toujours activée" toggle: forces the boiler to never suspend DHW heating,
   overriding the active schedule's per-slot production setting.
 
-**Notes for Temperature Offset:**
+---
+
+### POST `/api/setroommeasureoffset`
+Sets the temperature offset (calibration) of a room.
+
+**Request:**
+```json
+{
+  "home_id": "<home_id>",
+  "room_id": "<room_id>",
+  "device_type": "NAVaillant",
+  "data_type": "temperature",
+  "offset": -1.5
+}
+```
+
+**Notes:**
 - Range: -5.0 to +5.0°C
-- Step: 0.5°C
-- **`home_id` at the request root**, matching the DHW calls above - added
-  after a live report that an earlier build (`home.id` only, no root-level
-  `home_id`) neither set nor read back the real value: the request looked
-  structurally valid and got a 200, but the offset never actually took
-  effect server-side. Not independently confirmed by a fresh mitmproxy
-  capture the way the DHW calls were - if this still doesn't take effect,
-  that capture is the next step
+- Step: 0.1°C
+- Read back from `measure_offset_NAVaillant_temperature` on the room in `homesdata`
 
 ---
 

@@ -532,7 +532,8 @@ This integration uses the Netatmo API (`app.netatmo.net`) which is the backend f
 | `/api/setstate` | Control room temperature and DHW |
 | `/api/sethomedata` | Home settings (anticipation, duration, global mode, Away with return time, `temperature_control_mode`) |
 | `/api/switchhomeschedule` | Switch active schedule |
-| `/syncapi/v1/setconfigs` | DHW temperature, offsets, DHW always-on |
+| `/syncapi/v1/setconfigs` | DHW temperature, DHW always-on |
+| `/api/setroommeasureoffset` | Temperature offset per room |
 | `/api/changeheatingalgo` | Hysteresis settings |
 | `/api/changeheatingcurve` | Heating curve (slope) |
 | `/api/setheatingsystem` | Heating system type (no entity exposes this yet) |

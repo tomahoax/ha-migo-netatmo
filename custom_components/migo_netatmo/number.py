@@ -181,7 +181,7 @@ class MigoTemperatureOffsetNumber(_MigoCachedValueMixin, MigoRoomControlEntity, 
     _attr_translation_key = "temperature_offset"
     _attr_native_min_value = TEMP_OFFSET_MIN  # -5.0
     _attr_native_max_value = TEMP_OFFSET_MAX  # 5.0
-    _attr_native_step = TEMP_OFFSET_STEP  # 0.5
+    _attr_native_step = TEMP_OFFSET_STEP  # 0.1
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
     _attr_mode = NumberMode.SLIDER
 
@@ -206,11 +206,13 @@ class MigoTemperatureOffsetNumber(_MigoCachedValueMixin, MigoRoomControlEntity, 
     def _native_value_fallback(self) -> float:
         """Return the API-derived value, falling back to the documented default.
 
-        Only therm_setpoint_offset (the user-configured value) is used:
-        measure_offset_NAVaillant_temperature is hardware sensor calibration,
-        not the user-configurable offset, so it is not read here.
+        measure_offset_NAVaillant_temperature is the calibration the MiGo app
+        shows and edits. therm_setpoint_offset is only a fallback for a room
+        that does not report it.
         """
-        offset = self._room_data.get("therm_setpoint_offset")
+        offset = self._room_data.get("measure_offset_NAVaillant_temperature")
+        if offset is None:
+            offset = self._room_data.get("therm_setpoint_offset")
         if offset is not None:
             return float(offset)
         return DEFAULT_TEMP_OFFSET

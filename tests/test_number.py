@@ -89,6 +89,14 @@ class TestMigoTemperatureOffsetNumber:
         mock_coordinator.rooms["room_456"]["therm_setpoint_offset"] = -2.0
         assert entity.native_value == -2.0
 
+    @pytest.mark.parametrize("offset", [0, 0.3, -1.5])
+    def test_native_value_follows_app_calibration(self, entity, mock_coordinator, offset) -> None:
+        """The calibration set in the MiGo app wins, including a reported zero (issue #34)."""
+        mock_coordinator.rooms["room_456"].update(
+            measure_offset_NAVaillant_temperature=offset, therm_setpoint_offset=-2.0
+        )
+        assert entity.native_value == offset
+
     def test_native_value_defaults_when_absent(self, entity) -> None:
         """With no cache and no API value, the documented default applies."""
         assert entity.native_value == DEFAULT_TEMP_OFFSET
