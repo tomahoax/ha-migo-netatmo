@@ -32,6 +32,7 @@ EXPECTED_ENTITIES: list[tuple[str, str, str]] = [
     ("binary_sensor", "migo_netatmo_dhw_schedule_gateway_001", "binary_sensor.my_home_gateway_scheduled_dhw"),
     ("binary_sensor", "migo_netatmo_ebus_error_gateway_001", "binary_sensor.my_home_gateway_ebus_error"),
     ("binary_sensor", "migo_netatmo_maintenance_gateway_001", "binary_sensor.my_home_gateway_maintenance_required"),
+    ("binary_sensor", "migo_netatmo_preheating_room_456", "binary_sensor.my_home_thermostat_preheating"),
     ("binary_sensor", "migo_netatmo_reachable_module_789", "binary_sensor.my_home_thermostat_device_reachable"),
     (
         "binary_sensor",
@@ -40,6 +41,7 @@ EXPECTED_ENTITIES: list[tuple[str, str, str]] = [
     ),
     ("climate", "migo_netatmo_climate_room_456", "climate.my_home_thermostat_thermostat"),
     ("datetime", "migo_netatmo_away_until_gateway_001", "datetime.my_home_gateway_away_until"),
+    ("datetime", "migo_netatmo_hold_until_room_456", "datetime.my_home_thermostat_manual_hold_until"),
     ("number", "migo_netatmo_dhw_temperature_gateway_001", "number.my_home_gateway_dhw_temperature"),
     ("number", "migo_netatmo_heating_curve_gateway_001", "number.my_home_thermostat_heating_curve"),
     ("number", "migo_netatmo_hysteresis_gateway_001", "number.my_home_thermostat_hysteresis_threshold"),

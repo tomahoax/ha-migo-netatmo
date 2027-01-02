@@ -46,6 +46,11 @@
         }
       }
     },
+    "datetime": {
+      "hold_until": {
+        "default": "mdi:timer-edit-outline"
+      }
+    },
     "select": {
       "heating_algorithm": {
         "default": "mdi:thermostat-auto"

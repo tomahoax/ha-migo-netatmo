@@ -195,6 +195,7 @@ instead; see
 | Entity ID Pattern | Name | Device Class | Description |
 |-------------------|------|--------------|-------------|
 | `binary_sensor.migo_{home}_boiler_status` | Boiler Status | running | Boiler is heating |
+| `binary_sensor.migo_{home}_preheating` | Preheating | running | The room is being heated ahead of its next scheduled temperature (`anticipating`). Differs from `switch.migo_{home}_anticipation`, which only allows it |
 | `binary_sensor.migo_{home}_reachable` | Device Reachable | connectivity | Thermostat is reachable |
 
 ---
@@ -255,6 +256,7 @@ instead; see
 
 | Entity ID Pattern | Name | Description |
 |-------------------|------|-------------|
+| `datetime.migo_{home}_hold_until` | Manual Hold Until | End of the manual temperature in progress (`therm_setpoint_end_time`), empty without one. Setting it moves the end of the running hold, at most 12 hours ahead, and keeps its temperature. It can't start a hold: set a temperature on the climate entity for that. |
 | `datetime.migo_{home}_away_until` | Away Until | Sets a return date/time when activating Away, matching the MiGo app's own option. Writes via `sethomedata`'s `therm_mode`/`therm_mode_endtime`, activating Away and setting the return time in one action - separate from `switch.migo_{home}_away_mode`, which stays on the simpler indefinite on/off call. `therm_mode_endtime` is echoed back on `homesdata`, so the value survives a Home Assistant restart and reflects a return time set directly in the MiGo app, as long as `therm_mode` is still `"away"`. Home Assistant's `datetime` platform has no way to clear a value back to empty from its own more-info dialog - toggling `switch.migo_{home}_away_mode` (either direction) clears it, server-side included. There is no way to clear just the return time while staying Away indefinitely (a dedicated button for that, `reset_away_until`, was removed as redundant) - toggling Away off and back on is the only way. |
 
 ---

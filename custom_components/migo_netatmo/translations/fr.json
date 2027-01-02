@@ -76,6 +76,12 @@
     }
   },
   "exceptions": {
+    "hold_out_of_range": {
+      "message": "Choisissez une heure dans les 12 prochaines heures."
+    },
+    "no_manual_hold": {
+      "message": "La pièce n’est pas en mode manuel. Réglez d’abord une température."
+    },
     "unsupported_schedule": {
       "message": "Impossible de lire le planning actif. Vérifiez que les horaires sont fixes et complets, avec une seule pièce chauffée et au plus un module d’eau chaude."
     },
@@ -117,6 +123,9 @@
       "boiler_error_internal": {
         "name": "Défaut interne de la chaudière"
       },
+      "preheating": {
+        "name": "Préchauffage"
+      },
       "reachable": {
         "name": "Appareil joignable"
       },
@@ -147,6 +156,9 @@
       }
     },
     "datetime": {
+      "hold_until": {
+        "name": "Mode manuel jusqu’à"
+      },
       "away_until": {
         "name": "Mode absent jusqu'à"
       }
