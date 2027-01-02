@@ -166,6 +166,23 @@ def get_rooms_for_home(
     return [room for room in coordinator.rooms.values() if room.get("home_id") == home_id]
 
 
+def control_mode_cache_key(home_id: str) -> str:
+    """Return the cache key of the last temperature_control_mode written to a home."""
+    return f"temperature_control_mode_{home_id}"
+
+
+def is_home_dhw_only(coordinator: MigoDataUpdateCoordinator, home_id: str) -> bool:
+    """Return whether heating is switched off home-wide (MiGo's "Hot water only").
+
+    The last mode written wins over the polled one, which can lag a write by
+    the coordinator's debounce window.
+    """
+    mode: object = coordinator.get_cached_value(control_mode_cache_key(home_id))
+    if mode is None:
+        mode = coordinator.homes.get(home_id, {}).get("temperature_control_mode")
+    return mode == "cooling"
+
+
 def get_heating_algorithm(coordinator: MigoDataUpdateCoordinator, device_id: str) -> str | None:
     """Return the heating algorithm of a gateway, or None when it is not reported.
 
@@ -287,9 +304,12 @@ def weekly_transitions(schedule: Mapping[str, Any]) -> JsonArrayType:
             raise ValueError("Invalid zone reference")
         zone = zones[row["zone_id"]]
         (target,) = zone["rooms" if heating else "modules"]
-        if not isinstance(target["id"], str) or not target["id"]:
-            raise ValueError("Missing target")
-        targets.add(target["id"])
+        # The API sometimes omits the id of a hot water module. The zone has a
+        # single module, so the schedule is still unambiguous.
+        if heating or "id" in target:
+            if not isinstance(target["id"], str) or not target["id"]:
+                raise ValueError("Missing target")
+            targets.add(target["id"])
         if heating:
             temperature = target["therm_setpoint_temperature"]
             if type(temperature) not in (int, float) or not math.isfinite(temperature):
@@ -300,7 +320,7 @@ def weekly_transitions(schedule: Mapping[str, Any]) -> JsonArrayType:
             if not isinstance(enabled, bool):
                 raise ValueError("Invalid hot water setting")
             changes[minute] = {"minute_of_week": minute, "enabled": enabled}
-    if len(targets) != 1:
+    if len(targets) > 1:
         raise ValueError("Multiple targets in one timetable")
     return [changes[minute] for minute in sorted(changes)]
 

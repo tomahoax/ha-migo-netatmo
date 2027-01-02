@@ -76,6 +76,27 @@ async def test_connection_loss_midway_keeps_previous_data(coordinator, mock_api,
     assert coordinator.rooms is rooms
 
 
+async def test_refused_status_keeps_previous_data(coordinator, mock_api):
+    """An HTTP 503 on homestatus fails the refresh once live data was known."""
+    await coordinator._async_update_data()
+    rooms = coordinator.rooms
+    mock_api.get_home_status.side_effect = MigoApiError("API returned 503")
+
+    with pytest.raises(UpdateFailed):
+        await coordinator._async_update_data()
+
+    assert coordinator.rooms is rooms
+
+
+async def test_refused_configs_keep_the_last_settings(coordinator, mock_api):
+    """A refused getconfigs does not replace the hot water temperature with its default."""
+    await coordinator._async_update_data()
+    mock_api.get_configs.side_effect = MigoApiError("API returned 503")
+    await coordinator._async_update_data()
+
+    assert coordinator.devices["gateway_001"]["dhw_setpoint_temperature"] == 55
+
+
 async def test_value_written_during_refresh_is_kept(coordinator, homes_data_response, mock_api):
     """A refresh that read homesdata before a write does not bring the old value back."""
     home = homes_data_response["body"]["homes"][0]

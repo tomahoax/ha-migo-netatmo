@@ -10,7 +10,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .api import MigoApiError, MigoAuthError, MigoConnectionError
 from .const import DOMAIN
 from .entity_descriptions import MigoEntityDescriptionMixin
-from .helpers import generate_unique_id
+from .helpers import control_mode_cache_key, generate_unique_id
 
 if TYPE_CHECKING:
     from .api import MigoApi
@@ -49,7 +49,7 @@ class MigoApiControlMixin:
             HomeAssistantError: On any API failure, with a translated message.
         """
         try:
-            return await api_method(**kwargs)
+            result = await api_method(**kwargs)
         except MigoAuthError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
@@ -68,6 +68,17 @@ class MigoApiControlMixin:
                 translation_key="api_error",
                 translation_placeholders={"error": str(err)},
             ) from err
+
+        # Both endpoints set the home-wide temperature_control_mode.
+        if api_method == self._api.set_home_therm_mode:
+            self._remember_control_mode(kwargs["home_id"], "heating")
+        elif api_method == self._api.set_temperature_control_mode:
+            self._remember_control_mode(kwargs["home_id"], kwargs["mode"])
+        return result
+
+    def _remember_control_mode(self, home_id: str, mode: str) -> None:
+        """Record the temperature_control_mode just written, see is_home_dhw_only."""
+        self.coordinator.set_cached_value(control_mode_cache_key(home_id), mode)
 
     async def _call_api_and_refresh(
         self,
@@ -191,7 +202,7 @@ class MigoApiControlMixin:
 
         try:
             await self._call_api(api_method, **kwargs)
-        except Exception:
+        except BaseException:  # Including a cancelled script or automation
             if previous is None:
                 self.coordinator.clear_cached_value(cache_key)
             else:
@@ -216,11 +227,14 @@ class MigoApiControlMixin:
             self.coordinator.set_cached_value(cache_key, optimistic_value)
             if secondary_cache_key is not None:
                 self.coordinator.set_cached_value(secondary_cache_key, secondary_optimistic_value)
-        await self.coordinator.async_request_refresh()
-        if clear_cache_on_success:
-            self.coordinator.clear_cached_value(cache_key)
-            if secondary_cache_key is not None:
-                self.coordinator.clear_cached_value(secondary_cache_key)
+        try:
+            await self.coordinator.async_request_refresh()
+        finally:
+            # Also when the refresh is cancelled, or the entry would stay forever.
+            if clear_cache_on_success:
+                self.coordinator.clear_cached_value(cache_key)
+                if secondary_cache_key is not None:
+                    self.coordinator.clear_cached_value(secondary_cache_key)
 
 
 class _MigoCachedValueMixin:

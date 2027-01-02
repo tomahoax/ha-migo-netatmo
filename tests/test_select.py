@@ -117,6 +117,16 @@ async def test_weekly_schedule_ignores_the_algorithm_select(hass, weekly_home, i
         )
 
 
+async def test_hot_water_module_without_id(hass, weekly_home, init_integration):
+    """The API may omit the id of the only hot water module."""
+    del weekly_home["schedules"][-1]["zones"][0]["modules"][0]["id"]
+    entity_id = "select.my_home_gateway_active_schedule"
+    result = await hass.services.async_call(
+        "migo_netatmo", "get_weekly_schedule", {"entity_id": entity_id}, blocking=True, return_response=True
+    )
+    assert result[entity_id]["hot_water"] == [{"minute_of_week": 360, "enabled": False}]
+
+
 async def test_heating_only(hass, weekly_home, init_integration):
     """Missing DHW is distinct from a schedule that switches it off."""
     weekly_home["schedules"] = weekly_home["schedules"][:1]

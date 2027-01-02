@@ -35,7 +35,14 @@ from .const import (
 from .coordinator import MigoDataUpdateCoordinator
 from .entity import MigoRoomControlEntity
 from .entity_setup import register_dynamic_entities
-from .helpers import generate_unique_id, get_home_id_or_raise, get_thermostat_for_room, is_home_away, safe_float
+from .helpers import (
+    generate_unique_id,
+    get_home_id_or_raise,
+    get_thermostat_for_room,
+    is_home_away,
+    is_home_dhw_only,
+    safe_float,
+)
 
 if TYPE_CHECKING:
     from . import MigoConfigEntry
@@ -353,7 +360,7 @@ class MigoClimate(MigoRoomControlEntity, ClimateEntity):
                 room_id=self._room_id,
                 mode=MODE_FROST_GUARD,
             )
-        except Exception:
+        except BaseException:  # Including a cancelled script or automation
             with contextlib.suppress(Exception):
                 await self._call_api(
                     self._api.set_temperature_control_mode,
@@ -402,14 +409,16 @@ class MigoClimate(MigoRoomControlEntity, ClimateEntity):
         Passed as the API method of `_call_api_optimistically`, so the new
         values show before the first request and roll back if either one fails.
         """
-        was_dhw_only = self.coordinator.homes.get(home_id, {}).get("temperature_control_mode") == "cooling"
-        await self._api.set_temperature_control_mode(home_id=home_id, mode="heating")
+        was_dhw_only = is_home_dhw_only(self.coordinator, home_id)
         try:
+            await self._api.set_temperature_control_mode(home_id=home_id, mode="heating")
+            self._remember_control_mode(home_id, "heating")
             await self._api.set_temperature(home_id=home_id, **kwargs)
-        except Exception:
+        except BaseException:  # Including a cancelled script or automation
             if was_dhw_only:
                 with contextlib.suppress(Exception):
                     await self._api.set_temperature_control_mode(home_id=home_id, mode="cooling")
+                    self._remember_control_mode(home_id, "cooling")
             raise
 
     @override

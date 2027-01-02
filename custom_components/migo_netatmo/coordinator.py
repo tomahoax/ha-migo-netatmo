@@ -24,6 +24,7 @@ from .const import (
     KEY_ROOMS,
     MEASURE_TYPES,
 )
+from .helpers import control_mode_cache_key
 from .models import (
     ConsumptionData,
     CoordinatorData,
@@ -124,6 +125,10 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         # written after it asked for homesdata from the older ones.
         self._cache_sequence = 0
         self._cache_written: dict[str, int] = {}
+        # Homes whose live status was read at least once, and the last module
+        # configurations of each home: see _fetch_home_status/_fetch_home_configs.
+        self._homes_with_status: set[str] = set()
+        self._last_configs: dict[str, dict[str, ModuleConfigData]] = {}
 
     @override
     async def _async_update_data(self) -> CoordinatorData:
@@ -177,14 +182,17 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             # fallback for each setting until that gateway reports it. A value
             # written during this refresh is kept too: homesdata may have been
             # read before the write.
+            reported: dict[str, object] = {
+                control_mode_cache_key(home_id): home.get("temperature_control_mode")
+                for home_id, home in self.homes.items()
+            }
             for module_id, device in self.devices.items():
-                for key, reported in (
-                    (f"heating_curve_{module_id}", device.get("heating_curve")),
-                    (f"hysteresis_{module_id}", device.get("simple_heating_algo_deadband")),
-                    (f"heating_algorithm_{module_id}", device.get("therm_heating_algorithm")),
-                ):
-                    if reported is not None and self._cache_written.get(key, 0) <= cache_sequence:
-                        self.clear_cached_value(key)
+                reported[f"heating_curve_{module_id}"] = device.get("heating_curve")
+                reported[f"hysteresis_{module_id}"] = device.get("simple_heating_algo_deadband")
+                reported[f"heating_algorithm_{module_id}"] = device.get("therm_heating_algorithm")
+            for key, value in reported.items():
+                if value is not None and self._cache_written.get(key, 0) <= cache_sequence:
+                    self.clear_cached_value(key)
 
             _LOGGER.debug(
                 "MiGO data refresh complete: %d homes, %d rooms, %d devices",
@@ -290,11 +298,18 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 if module_id:
                     module_status[module_id] = module
 
+            self._homes_with_status.add(home_id)
+
         except MigoAuthError, MigoConnectionError:
             # Must reach _async_update_data: to trigger reauth, or to fail the
             # refresh and keep the previous data instead of publishing none.
             raise
         except MigoApiError as err:
+            # Publishing this home without the live data it had would show it as
+            # unknown or as a default. Only a home that never had any goes on, so
+            # that an endpoint always refused does not block the integration.
+            if home_id in self._homes_with_status:
+                raise
             _LOGGER.warning("Failed to get status for home %s: %s", home_id, err)
 
         _LOGGER.debug(
@@ -338,7 +353,11 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             # Same as in _fetch_home_status
             raise
         except MigoApiError as err:
+            # These are settings, so the last ones read are better than defaults.
             _LOGGER.debug("Failed to get configs for home %s: %s", home_id, err)
+            return self._last_configs.get(home_id, module_configs)
+
+        self._last_configs[home_id] = module_configs
 
         return module_configs
 

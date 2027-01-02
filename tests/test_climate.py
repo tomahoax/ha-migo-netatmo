@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, create_autospec
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, create_autospec, patch
 
 import pytest
 from homeassistant.components.climate import PRESET_AWAY, PRESET_BOOST, HVACAction, HVACMode
@@ -602,3 +603,93 @@ class TestClimateErrorSurfacing:
 
         assert exc_info.value.translation_key == "missing_home_id"
         climate._api.set_temperature.assert_not_called()
+
+
+CLIMATE = "climate.my_home_thermostat_thermostat"
+
+
+class TestControlModeTracking:
+    """The rollback follows the last mode written, not a poll that lags behind it."""
+
+    @pytest.fixture
+    def sent(self, init_integration, mock_api):
+        """Return the control modes sent, with every refresh held back by the debouncer."""
+        with patch.object(init_integration.runtime_data.coordinator, "async_request_refresh", AsyncMock()):
+            yield lambda: [call.kwargs["mode"] for call in mock_api.set_temperature_control_mode.await_args_list]
+
+    async def _set(self, hass, temperature):
+        await hass.services.async_call(
+            "climate", "set_temperature", {"entity_id": CLIMATE, "temperature": temperature}, blocking=True
+        )
+
+    async def test_failure_after_heating_resumed_keeps_heating(
+        self, hass, sent, mock_api, homes_data_response, init_integration
+    ):
+        """A second setpoint that fails does not undo the first one, which succeeded."""
+        homes_data_response["body"]["homes"][0]["temperature_control_mode"] = "cooling"
+        await init_integration.runtime_data.coordinator.async_refresh()
+
+        await self._set(hass, 20)
+        mock_api.set_temperature.side_effect = MigoApiError("timeout")
+        with pytest.raises(HomeAssistantError):
+            await self._set(hass, 21)
+
+        assert sent() == ["heating", "heating"]
+
+    async def test_failure_right_after_dhw_only_goes_back_to_it(self, hass, sent, mock_api):
+        """Hot water only was just selected, and the poll still says heating."""
+        await hass.services.async_call(
+            "climate", "set_preset_mode", {"entity_id": CLIMATE, "preset_mode": PRESET_DHW_ONLY}, blocking=True
+        )
+        mock_api.set_temperature.side_effect = MigoApiError("timeout")
+        with pytest.raises(HomeAssistantError):
+            await self._set(hass, 21)
+
+        assert sent() == ["cooling", "heating", "cooling"]
+
+    async def test_home_level_write_resets_the_mode(self, hass, sent, mock_api):
+        """Auto switches heating back on, so a later failure must not switch it off."""
+        for service, data in (
+            ("set_preset_mode", {"preset_mode": PRESET_DHW_ONLY}),
+            ("set_hvac_mode", {"hvac_mode": "auto"}),
+        ):
+            await hass.services.async_call("climate", service, {"entity_id": CLIMATE, **data}, blocking=True)
+        mock_api.set_temperature.side_effect = MigoApiError("timeout")
+        with pytest.raises(HomeAssistantError):
+            await self._set(hass, 21)
+
+        assert sent() == ["cooling", "heating"]
+
+    async def test_app_change_wins_after_a_refresh(self, hass, sent, mock_api, homes_data_response, init_integration):
+        """Hot water only selected in the MiGo app replaces the mode written from here."""
+        await self._set(hass, 20)
+        homes_data_response["body"]["homes"][0]["temperature_control_mode"] = "cooling"
+        await init_integration.runtime_data.coordinator.async_refresh()
+        mock_api.set_temperature.side_effect = MigoApiError("timeout")
+        with pytest.raises(HomeAssistantError):
+            await self._set(hass, 21)
+
+        assert sent() == ["heating", "heating", "cooling"]
+
+    async def test_cancelled_setpoint_goes_back_to_dhw_only(
+        self, hass, sent, mock_api, homes_data_response, init_integration
+    ):
+        """An automation restarted halfway does not leave heating switched on."""
+        homes_data_response["body"]["homes"][0]["temperature_control_mode"] = "cooling"
+        await init_integration.runtime_data.coordinator.async_refresh()
+        started = asyncio.Event()
+
+        async def hang(**kwargs):
+            started.set()
+            await asyncio.Event().wait()
+
+        mock_api.set_temperature.side_effect = hang
+        entity = hass.data["entity_components"]["climate"].get_entity(CLIMATE)
+        task = hass.async_create_task(entity.async_set_temperature(temperature=21))
+        await started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        assert sent() == ["heating", "cooling"]
+        assert entity.native_target_temperature != 21
