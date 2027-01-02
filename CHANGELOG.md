@@ -13,6 +13,7 @@ Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this rele
 
 ### Added
 - Heating algorithm select, hysteresis or advanced. It appears when the gateway reports its algorithm. The hysteresis threshold is unavailable while the advanced algorithm is selected (issue #44, #54).
+- The read-only `migo_netatmo.get_weekly_schedule` action returns the active heating and hot water timetables of a home, as of the last update, for dashboards and automations (#51).
 
 ### Fixed
 - The room temperature offset now syncs with the MiGo app in both directions, in steps of 0.1 °C (issues #34 and #47, #53).

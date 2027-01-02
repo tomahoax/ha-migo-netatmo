@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant, ServiceResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DEVICE_TYPE_GATEWAY, DOMAIN, HEATING_ALGORITHMS, SCHEDULE_TYPE_THERM
+from .const import DEVICE_TYPE_GATEWAY, DOMAIN, FEATURE_WEEKLY_SCHEDULE, HEATING_ALGORITHMS, SCHEDULE_TYPE_THERM
 from .entity import MigoGatewayControlEntity, MigoHomeControlEntity
 from .entity_setup import register_dynamic_entities
 from .helpers import (
@@ -82,6 +82,7 @@ class MigoScheduleSelect(MigoHomeControlEntity, SelectEntity):
     """MiGO Schedule select entity."""
 
     _attr_translation_key = "schedule"
+    _attr_supported_features = FEATURE_WEEKLY_SCHEDULE
 
     def __init__(
         self,

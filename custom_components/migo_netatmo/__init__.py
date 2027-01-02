@@ -17,7 +17,14 @@ from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.helpers.typing import ConfigType
 
 from .api import MigoApi, MigoApiError, MigoAuthError
-from .const import CONF_CLIENT_ID, CONF_CLIENT_SECRET, CONF_USER_PREFIX, DEVICE_TYPE_GATEWAY, DOMAIN
+from .const import (
+    CONF_CLIENT_ID,
+    CONF_CLIENT_SECRET,
+    CONF_USER_PREFIX,
+    DEVICE_TYPE_GATEWAY,
+    DOMAIN,
+    FEATURE_WEEKLY_SCHEDULE,
+)
 from .coordinator import MigoDataUpdateCoordinator
 from .helpers import get_devices_by_type
 
@@ -59,6 +66,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         entity_domain=Platform.SELECT,
         schema={},
         func="async_get_weekly_schedule",
+        required_features=[FEATURE_WEEKLY_SCHEDULE],
         supports_response=SupportsResponse.ONLY,
     )
     return True

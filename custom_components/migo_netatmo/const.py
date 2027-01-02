@@ -28,6 +28,10 @@ API_CHANGEHEATINGALGO_URL: Final = f"{API_BASE_URL}/api/changeheatingalgo"
 # algo_type values, as sent by the MiGo app and echoed back in homesdata
 HEATING_ALGO_SIMPLE: Final = "simple_algo"
 HEATING_ALGO_PID: Final = "pid_algo"
+# supported_features flag of the select that can return its weekly schedule. It
+# keeps the action away from the integration's other selects.
+FEATURE_WEEKLY_SCHEDULE: Final = 1
+
 HEATING_ALGORITHMS: Final = [HEATING_ALGO_SIMPLE, HEATING_ALGO_PID]
 API_GETMEASURE_URL: Final = f"{API_BASE_URL}/api/getmeasure"
 API_GETCONFIGS_URL: Final = f"{API_BASE_URL}/syncapi/v1/getconfigs"

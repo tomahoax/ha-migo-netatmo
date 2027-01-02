@@ -5,7 +5,8 @@ from __future__ import annotations
 from unittest.mock import create_autospec
 
 import pytest
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import ServiceNotSupported, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.migo_netatmo.api import MigoApi
 from custom_components.migo_netatmo.select import MigoScheduleSelect
@@ -94,6 +95,26 @@ async def test_get_weekly_schedule(hass, weekly_home, init_integration, mock_api
     }
     assert not mock_api.mock_calls
     assert weekly_home["schedules"][0]["timetable"][0]["m_offset"] == 420
+
+
+async def test_weekly_schedule_ignores_the_algorithm_select(hass, weekly_home, init_integration):
+    """Targeting the gateway device returns the schedule, and the algorithm select is refused clearly."""
+    weekly_home["modules"][0]["therm_heating_algorithm"] = "simple_algo"
+    await init_integration.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    schedule, algorithm = "select.my_home_gateway_active_schedule", "select.my_home_gateway_heating_algorithm"
+    assert hass.states.get(algorithm) is not None
+    device_id = er.async_get(hass).async_get(schedule).device_id
+
+    result = await hass.services.async_call(
+        "migo_netatmo", "get_weekly_schedule", {"device_id": device_id}, blocking=True, return_response=True
+    )
+    assert list(result) == [schedule]
+
+    with pytest.raises(ServiceNotSupported):
+        await hass.services.async_call(
+            "migo_netatmo", "get_weekly_schedule", {"entity_id": algorithm}, blocking=True, return_response=True
+        )
 
 
 async def test_heating_only(hass, weekly_home, init_integration):
