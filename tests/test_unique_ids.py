@@ -157,7 +157,7 @@ async def test_mac_shaped_ids_do_get_a_mac_connection(
     Covers the other branch of _looks_like_mac: the guard must not be so strict
     that it drops the connection for the ids the API actually returns.
     """
-    real_mac = "70:ee:50:6b:e3:6a"
+    real_mac = "70:ee:50:00:00:01"
     home = homes_data_response["body"]["homes"][0]
     home["modules"][0]["id"] = real_mac
     home["modules"][1]["bridge"] = real_mac

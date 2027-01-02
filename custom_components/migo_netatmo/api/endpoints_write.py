@@ -535,7 +535,7 @@ class WriteEndpointsMixin:
         """Set hysteresis threshold for heating algorithm.
 
         Args:
-            device_id: The gateway device ID (e.g., "70:ee:50:6b:e3:6a").
+            device_id: The gateway device ID (e.g., "70:ee:50:00:00:01").
             hysteresis: Hysteresis value in °C (0.1 to 2.0).
 
         Returns:

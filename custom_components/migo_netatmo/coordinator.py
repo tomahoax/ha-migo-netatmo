@@ -593,7 +593,7 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         """Get consumption data for a device (gateway).
 
         Args:
-            device_id: The gateway device ID (MAC address like '70:ee:50:6b:e3:6a').
+            device_id: The gateway device ID (MAC address like '70:ee:50:00:00:01').
 
         Returns:
             The consumption data dictionary containing sum_boiler_on, sum_boiler_off,
@@ -607,7 +607,7 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         Used for config values that the API doesn't return after modification.
 
         Args:
-            key: Cache key (e.g., "heating_curve_70:ee:50:6b:e3:6a").
+            key: Cache key (e.g., "heating_curve_70:ee:50:00:00:01").
             value: The value to cache.
         """
         self._config_cache[key] = value

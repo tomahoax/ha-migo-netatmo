@@ -161,7 +161,7 @@ instead; see
 
 **Data Source:**
 - Retrieved via `/api/getmeasure` endpoint using gateway `device_id` and thermostat `module_id`
-- The gateway MAC address (e.g., `70:ee:50:6b:e3:6a`) is used as the device identifier
+- The gateway MAC address (e.g., `70:ee:50:00:00:01`) is used as the device identifier
 - Uses form-data format (legacy Netatmo API)
 
 **Extra Attributes:**

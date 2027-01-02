@@ -236,7 +236,7 @@ Retrieves real-time data (temperatures, states).
 #### NAVaillant (Gateway)
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | string | MAC address (e.g., `70:ee:50:6b:e3:6a`) |
+| `id` | string | MAC address (e.g., `70:ee:50:00:00:01`) |
 | `type` | string | `NAVaillant` |
 | `subtype` | string | `NAEbusSdbg` |
 | `wifi_strength` | int | WiFi signal strength (0-100) |
@@ -257,7 +257,7 @@ Retrieves real-time data (temperatures, states).
 #### NAThermVaillant (Thermostat)
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | string | MAC address (e.g., `07:00:00:6b:d5:9a`) |
+| `id` | string | MAC address (e.g., `04:00:00:00:00:01`) |
 | `type` | string | `NAThermVaillant` |
 | `bridge` | string | Parent gateway ID |
 | `battery_level` | int | Battery level (mV, e.g., 3772) |
@@ -822,7 +822,7 @@ device_id=<gateway_mac>&module_id=<thermostat_mac>&scale=1day&type=sum_boiler_on
 **Parameters:**
 | Parameter | Required | Type | Description |
 |-----------|----------|------|-------------|
-| `device_id` | Yes | string | The gateway device MAC address (e.g., `70:ee:50:6b:e3:6a`) |
+| `device_id` | Yes | string | The gateway device MAC address (e.g., `70:ee:50:00:00:01`) |
 | `module_id` | Yes | string | The thermostat module MAC address (e.g., `04:00:00:6b:e3:6a`) |
 | `scale` | Yes | string | Time scale: `30min`, `1hour`, `3hours`, `1day`, `1week`, `1month` |
 | `type` | Yes | string | Comma-separated measure types |
