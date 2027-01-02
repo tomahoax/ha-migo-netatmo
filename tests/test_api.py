@@ -607,6 +607,14 @@ class TestMigoApiControlMethods:
         return api
 
     @pytest.mark.asyncio
+    async def test_detailed_home_configuration(self):
+        """Use the ordinary homesdata poll to request advanced gateway values."""
+        api = self._make_api()
+        await api.get_homes_data()
+        api._api_request.assert_awaited_once()
+        assert api._api_request.await_args.args[1]["detailed_config"] is True
+
+    @pytest.mark.asyncio
     async def test_set_dhw_enabled(self) -> None:
         """set_dhw_enabled nests the module under home.modules."""
         api = self._make_api()

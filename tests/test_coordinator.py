@@ -10,6 +10,37 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from custom_components.migo_netatmo.api import MigoApiError, MigoAuthError
 from custom_components.migo_netatmo.coordinator import MigoDataUpdateCoordinator
+from custom_components.migo_netatmo.number import MigoHeatingCurveNumber, MigoHysteresisNumber
+
+
+async def test_heating_settings_per_gateway(coordinator, homes_data_response, mock_api):
+    """App edits supersede cached settings only on the gateway that reports them."""
+    home = homes_data_response["body"]["homes"][0]
+    gateway = home["modules"][0]
+    gateway.update(heating_curve_slope=13, simple_heating_algo_deadband=0)
+    home["modules"].append({"id": "other", "type": "NAVaillant"})
+    for key in ("gateway_001", "other"):
+        coordinator.set_cached_value(f"heating_curve_{key}", 2.2)
+        coordinator.set_cached_value(f"hysteresis_{key}", 0.6)
+    curve = MigoHeatingCurveNumber(coordinator, home["id"], "gateway_001", mock_api)
+    threshold = MigoHysteresisNumber(coordinator, home["id"], "gateway_001", mock_api)
+    await coordinator._async_update_data()
+    assert curve.native_value == 1.3
+    assert threshold.native_value == 0.1
+    assert coordinator.get_cached_value("heating_curve_other") == 2.2
+    assert coordinator.get_cached_value("hysteresis_other") == 0.6
+
+    gateway.update(heating_curve_slope=0, simple_heating_algo_deadband=4)
+    await coordinator._async_update_data()
+    assert curve.native_value == 0.0
+    assert threshold.native_value == 0.5
+
+    gateway.update(heating_curve_slope="bad", simple_heating_algo_deadband=False)
+    coordinator.set_cached_value("heating_curve_gateway_001", 1.2)
+    coordinator.set_cached_value("hysteresis_gateway_001", 0.3)
+    await coordinator._async_update_data()
+    assert curve.native_value == 1.2
+    assert threshold.native_value == 0.3
 
 
 class TestMigoDataUpdateCoordinator:

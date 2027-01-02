@@ -161,6 +161,8 @@ class ModuleConfig(TypedDict):
     subtype: NotRequired[str]  # "NAEbusSdbg"
     oem_serial: NotRequired[str]
     dhw_control: NotRequired[str]  # "instantaneous"
+    heating_curve_slope: NotRequired[int]
+    simple_heating_algo_deadband: NotRequired[int]
 
     # Thermostat specific, type NAThermVaillant
     room_id: NotRequired[str]
@@ -244,12 +246,7 @@ class ModuleData(TypedDict):
     outdoor_temperature: NotRequired[float]
     # dhw_always_on is undocumented by Netatmo, confirmed via a live
     # debug-log capture, and does share /syncapi/v1/getconfigs with
-    # dhw_setpoint_temperature below. simple_heating_algo_deadband and
-    # heating_curve were assumed to share that same source, but a later
-    # live getconfigs capture didn't actually contain either of them -
-    # kept declared here in case a future capture proves otherwise, but
-    # in practice neither is populated by any endpoint this integration
-    # calls today (see docs/api/reference.md's note on both).
+    # dhw_setpoint_temperature below.
     dhw_always_on: NotRequired[bool]
 
     # Thermostat specific
@@ -262,6 +259,9 @@ class ModuleData(TypedDict):
 
     # From getconfigs
     dhw_setpoint_temperature: NotRequired[float]
+
+    # Detailed homesdata. heating_curve is the normalized slope in tenths.
+    heating_curve_slope: NotRequired[int]
     simple_heating_algo_deadband: NotRequired[float]
     heating_curve: NotRequired[float]
 
