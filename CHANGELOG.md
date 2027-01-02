@@ -22,6 +22,7 @@ Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this rele
 - Requested flow temperature sensor: the water temperature the thermostat asks the boiler for, 0 °C when it asks for no heating. It is disabled by default, and its extra request is only made while it is enabled (#59).
 - PID period number (2 to 7 minutes), as in the MiGo app. It appears when the gateway reports its period, and is available while the advanced algorithm is selected (#60).
 - Hot water entity (water heater): target temperature, and a mode that follows the schedule (`eco`) or keeps hot water always on (`performance`).
+- Device reachable sensor for the gateway, like the one the thermostat has.
 
 ### Changed
 - **Turning the thermostat on resumes its schedule.** Before, `climate.turn_on` started a manual hold at the temperature shown, which is 7 °C while the thermostat is off. An automation that relies on a manual hold should set the HVAC mode to `heat`. If the thermostat is already on, nothing changes, so Away or a manual hold goes on.

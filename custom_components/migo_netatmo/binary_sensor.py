@@ -77,6 +77,17 @@ def _boiler_warning(code: str) -> MigoBinarySensorEntityDescription:
     )
 
 
+# The gateway and the thermostat each report their own connection
+REACHABLE = MigoBinarySensorEntityDescription(
+    key="reachable",
+    data_key="reachable",
+    unique_id_key="reachable",
+    translation_key="reachable",
+    device_class=BinarySensorDeviceClass.CONNECTIVITY,
+    entity_category=EntityCategory.DIAGNOSTIC,
+    ignores_reachability=True,
+)
+
 # Gateway binary sensor configurations
 GATEWAY_BINARY_SENSORS: tuple[MigoBinarySensorEntityDescription, ...] = (
     MigoBinarySensorEntityDescription(
@@ -99,6 +110,7 @@ GATEWAY_BINARY_SENSORS: tuple[MigoBinarySensorEntityDescription, ...] = (
     _boiler_warning("maintenance"),
     _boiler_warning("water_pressure"),
     _boiler_warning("boiler_error_internal"),
+    REACHABLE,
 )
 
 # Thermostat binary sensor configurations
@@ -110,15 +122,7 @@ THERMOSTAT_BINARY_SENSORS: tuple[MigoBinarySensorEntityDescription, ...] = (
         translation_key="boiler_status",
         device_class=BinarySensorDeviceClass.RUNNING,
     ),
-    MigoBinarySensorEntityDescription(
-        key="reachable",
-        data_key="reachable",
-        unique_id_key="reachable",
-        translation_key="reachable",
-        device_class=BinarySensorDeviceClass.CONNECTIVITY,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        ignores_reachability=True,
-    ),
+    REACHABLE,
 )
 
 
