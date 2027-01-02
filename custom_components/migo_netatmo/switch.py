@@ -6,6 +6,7 @@ import logging
 from typing import TYPE_CHECKING, Any, cast, override
 
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -13,7 +14,13 @@ from .const import DEVICE_TYPE_GATEWAY, MODE_AWAY, MODE_SCHEDULE
 from .entity import MigoGatewayControlEntity, MigoThermostatHomeControlEntity
 from .entity_mixin import _MigoCachedValueMixin
 from .entity_setup import register_dynamic_entities
-from .helpers import generate_unique_id, get_devices_by_type, get_home_id_or_raise, is_home_away
+from .helpers import (
+    dhw_always_on_cache_key,
+    generate_unique_id,
+    get_devices_by_type,
+    get_home_id_or_raise,
+    is_home_away,
+)
 
 if TYPE_CHECKING:
     from . import MigoConfigEntry
@@ -149,10 +156,10 @@ class MigoDHWSwitch(_MigoCachedValueMixin, MigoGatewayControlEntity, SwitchEntit
 class MigoAnticipationSwitch(_MigoCachedValueMixin, MigoThermostatHomeControlEntity, SwitchEntity):
     """MiGO Heating Anticipation switch entity.
 
-    No entity_category: same reasoning as MigoDHWSwitch - an operational
-    toggle, not a configuration value.
+    A setting of the thermostat, hence the category.
     """
 
+    _attr_entity_category = EntityCategory.CONFIG
     _attr_translation_key = "anticipation"
 
     def __init__(
@@ -324,15 +331,13 @@ class MigoDHWAlwaysOnSwitch(_MigoCachedValueMixin, MigoGatewayControlEntity, Swi
     overriding whatever the active schedule's per-slot "Production d'eau
     chaude" setting would otherwise say.
 
-    Read/write via `/syncapi/v1/getconfigs` and `/syncapi/v1/setconfigs`
-    (`dhw_always_on`, confirmed via a live debug-log capture), the same
-    module-level config field pair `MigoDHWTemperatureNumber` already uses
-    for `dhw_setpoint_temperature` - so this stays alongside `MigoDHWSwitch`
-    in the primary "Controls" card rather than "Configuration": like DHW
-    boost, it's an operational override the user reaches for directly, not
-    a set-once value.
+    Read/write via `/syncapi/v1/getconfigs` and `/syncapi/v1/setconfigs`.
+    The water heater entity has this setting too, as its mode, so new installs
+    get this switch disabled. Existing installs keep both.
     """
 
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_registry_enabled_default = False
     _attr_translation_key = "dhw_always_on"
     # No _attr_icon here deliberately: a static icon set in code always wins
     # over icons.json's per-state "state" mapping - this gets a distinct
@@ -352,7 +357,7 @@ class MigoDHWAlwaysOnSwitch(_MigoCachedValueMixin, MigoGatewayControlEntity, Swi
     @override
     def _cache_key(self) -> str:
         """Return the cache key for this entity."""
-        return f"dhw_always_on_{self._device_id}"
+        return dhw_always_on_cache_key(self._device_id)
 
     @property
     @override
@@ -372,6 +377,8 @@ class MigoDHWAlwaysOnSwitch(_MigoCachedValueMixin, MigoGatewayControlEntity, Swi
             self._api.set_dhw_always_on,
             cache_key=self._cache_key,
             optimistic_value=True,
+            on_optimistic=self.coordinator.async_update_listeners,  # The water heater shows it too
+            clear_cache_on_success=False,
             home_id=home_id,
             module_id=self._device_id,
             enabled=True,
@@ -388,6 +395,8 @@ class MigoDHWAlwaysOnSwitch(_MigoCachedValueMixin, MigoGatewayControlEntity, Swi
             self._api.set_dhw_always_on,
             cache_key=self._cache_key,
             optimistic_value=False,
+            on_optimistic=self.coordinator.async_update_listeners,  # The water heater shows it too
+            clear_cache_on_success=False,
             home_id=home_id,
             module_id=self._device_id,
             enabled=False,

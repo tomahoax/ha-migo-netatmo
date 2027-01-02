@@ -36,6 +36,8 @@ If applicable, add screenshots to help explain your problem.
 
 ## Logs
 
+Before you paste a log, search it for your account email and remove it. Home Assistant writes it when the integration cannot start. Never share logs from the `api.raw` logger.
+
 <details>
 <summary>Home Assistant logs</summary>
 

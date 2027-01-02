@@ -9,12 +9,16 @@ from typing import TYPE_CHECKING, Any
 from ..const import (
     API_CHANGEHEATINGALGO_URL,
     API_CHANGEHEATINGCURVE_URL,
+    API_CHANGEPIDPERIOD_URL,
     API_SETCONFIGS_URL,
     API_SETHEATINGSYSTEM_URL,
     API_SETHOMEDATA_URL,
+    API_SETROOMMEASUREOFFSET_URL,
     API_SETSTATE_URL,
     API_SWITCHHOMESCHEDULE_URL,
+    DEVICE_TYPE_GATEWAY,
     MODE_MANUAL,
+    PID_PERIODS,
 )
 
 if TYPE_CHECKING:
@@ -333,7 +337,7 @@ class WriteEndpointsMixin:
 
         Args:
             device_id: The gateway device ID.
-            heating_type: The heating type (radiators, convector, floor_heating, unknown).
+            heating_type: The heating type (radiator or subfloor).
 
         Returns:
             The API response.
@@ -470,27 +474,18 @@ class WriteEndpointsMixin:
         Returns:
             The API response.
         """
-        # setconfigs's other calls (set_dhw_temperature, set_dhw_always_on) were
-        # confirmed via mitmproxy capture to need home_id at the root level, not
-        # just nested under home.id - this call was missing that root-level key,
-        # which is the likely reason it silently failed to take effect server-side
-        # (reported live: neither sets nor reads back the real value). home.id is
-        # kept too, matching the shape captured for this specific rooms variant.
+        # The room calibration has its own endpoint. setconfigs accepts a
+        # therm_setpoint_offset and answers ok, but nothing changes (issue #34).
         data = {
             "home_id": home_id,
-            "home": {
-                "id": home_id,
-                "rooms": [
-                    {
-                        "id": room_id,
-                        "therm_setpoint_offset": offset,
-                    }
-                ],
-            },
+            "room_id": room_id,
+            "device_type": DEVICE_TYPE_GATEWAY,
+            "data_type": "temperature",
+            "offset": offset,
         }
 
         _LOGGER.debug("Setting temperature offset=%s for room %s", offset, room_id)
-        return await self._api_request(API_SETCONFIGS_URL, data)
+        return await self._api_request(API_SETROOMMEASUREOFFSET_URL, data)
 
     async def set_manual_setpoint_duration(
         self,
@@ -516,6 +511,40 @@ class WriteEndpointsMixin:
         _LOGGER.debug("Setting manual setpoint duration=%s for home %s", duration, home_id)
         return await self._api_request(API_SETHOMEDATA_URL, data)
 
+    async def set_heating_algorithm(self, device_id: str, algorithm: str) -> dict[str, Any]:
+        """Select the heating algorithm.
+
+        Sent without algo_params, like the MiGo app, so the gateway keeps its
+        stored hysteresis threshold.
+
+        Args:
+            device_id: The gateway device ID.
+            algorithm: "simple_algo" (hysteresis) or "pid_algo" (advanced).
+
+        Returns:
+            The API response.
+        """
+        data = {"device_id": device_id, "algo_type": algorithm}
+
+        _LOGGER.debug("Setting heating algorithm=%s for device %s", algorithm, device_id)
+        return await self._api_request(API_CHANGEHEATINGALGO_URL, data)
+
+    async def set_pid_period(self, device_id: str, minutes: int) -> dict[str, Any]:
+        """Set the period of the PID heating algorithm.
+
+        Args:
+            device_id: The gateway device ID.
+            minutes: Period in minutes (2 to 7). The API takes a code instead.
+
+        Returns:
+            The API response.
+        """
+        codes = {value: code for code, value in PID_PERIODS.items()}
+        data = {"device_id": device_id, "period": codes[minutes]}
+
+        _LOGGER.debug("Setting PID period=%s min for device %s", minutes, device_id)
+        return await self._api_request(API_CHANGEPIDPERIOD_URL, data)
+
     async def set_hysteresis(
         self,
         device_id: str,
@@ -524,7 +553,7 @@ class WriteEndpointsMixin:
         """Set hysteresis threshold for heating algorithm.
 
         Args:
-            device_id: The gateway device ID (e.g., "70:ee:50:6b:e3:6a").
+            device_id: The gateway device ID (e.g., "70:ee:50:00:00:01").
             hysteresis: Hysteresis value in °C (0.1 to 2.0).
 
         Returns:

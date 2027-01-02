@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
+from homeassistant.util.json import JsonArrayType, JsonObjectType
 
 from .const import (
     BOILER_MODE_DHW_ONLY,
@@ -164,6 +166,45 @@ def get_rooms_for_home(
     return [room for room in coordinator.rooms.values() if room.get("home_id") == home_id]
 
 
+def control_mode_cache_key(home_id: str) -> str:
+    """Return the cache key of the last temperature_control_mode written to a home."""
+    return f"temperature_control_mode_{home_id}"
+
+
+def dhw_temperature_cache_key(device_id: str) -> str:
+    """Return the cache key of the hot water target temperature of a gateway."""
+    return f"dhw_temperature_{device_id}"
+
+
+def dhw_always_on_cache_key(device_id: str) -> str:
+    """Return the cache key of the "hot water always on" setting of a gateway."""
+    return f"dhw_always_on_{device_id}"
+
+
+def is_home_dhw_only(coordinator: MigoDataUpdateCoordinator, home_id: str) -> bool:
+    """Return whether heating is switched off home-wide (MiGo's "Hot water only").
+
+    The last mode written wins over the polled one, which can lag a write by
+    the coordinator's debounce window.
+    """
+    mode: object = coordinator.get_cached_value(control_mode_cache_key(home_id))
+    if mode is None:
+        mode = coordinator.homes.get(home_id, {}).get("temperature_control_mode")
+    return mode == "cooling"
+
+
+def get_heating_algorithm(coordinator: MigoDataUpdateCoordinator, device_id: str) -> str | None:
+    """Return the heating algorithm of a gateway, or None when it is not reported.
+
+    Reads the optimistic cache `select.MigoHeatingAlgorithmSelect` writes
+    first, so the hysteresis number follows a selection at once.
+    """
+    cached = coordinator.get_cached_value(f"heating_algorithm_{device_id}")
+    if cached is not None:
+        return str(cached)
+    return coordinator.devices.get(device_id, {}).get("therm_heating_algorithm")
+
+
 def is_home_away(
     coordinator: MigoDataUpdateCoordinator,
     device_id: str,
@@ -241,6 +282,57 @@ def derive_boiler_mode(
 # =============================================================================
 
 MINUTES_PER_WEEK = 10080
+
+
+def weekly_transitions(schedule: Mapping[str, Any]) -> JsonArrayType:
+    """Resolve a fixed weekly timetable without exposing raw home or device data.
+
+    Args:
+        schedule: An active heating or domestic hot water schedule.
+
+    Returns:
+        Transitions sorted by local minutes since Monday midnight.
+
+    Raises:
+        ValueError: If a transition cannot be represented unambiguously.
+    """
+    if schedule.get("timetable_sunrise") or schedule.get("timetable_sunset") or not schedule.get("timetable"):
+        raise ValueError("Expected a fixed timetable")
+
+    heating = schedule["type"] == SCHEDULE_TYPE_THERM
+    zones = {zone["id"]: zone for zone in schedule["zones"]}
+    if len(zones) != len(schedule["zones"]) or any(type(key) is not int for key in zones):
+        raise ValueError("Invalid or duplicate zone")
+
+    changes: dict[int, JsonObjectType] = {}
+    targets: set[str] = set()
+    for row in schedule["timetable"]:
+        minute = row["m_offset"]
+        if type(minute) is not int or not 0 <= minute < MINUTES_PER_WEEK or minute in changes:
+            raise ValueError("Invalid or duplicate transition time")
+        if type(row["zone_id"]) is not int:
+            raise ValueError("Invalid zone reference")
+        zone = zones[row["zone_id"]]
+        (target,) = zone["rooms" if heating else "modules"]
+        # The API sometimes omits the id of a hot water module. The zone has a
+        # single module, so the schedule is still unambiguous.
+        if heating or "id" in target:
+            if not isinstance(target["id"], str) or not target["id"]:
+                raise ValueError("Missing target")
+            targets.add(target["id"])
+        if heating:
+            temperature = target["therm_setpoint_temperature"]
+            if type(temperature) not in (int, float) or not math.isfinite(temperature):
+                raise ValueError("Invalid setpoint")
+            changes[minute] = {"minute_of_week": minute, "temperature": temperature}
+        else:
+            enabled = target["dhw_enabled"]
+            if not isinstance(enabled, bool):
+                raise ValueError("Invalid hot water setting")
+            changes[minute] = {"minute_of_week": minute, "enabled": enabled}
+    if len(targets) > 1:
+        raise ValueError("Multiple targets in one timetable")
+    return [changes[minute] for minute in sorted(changes)]
 
 
 def current_week_minutes(now: datetime | None = None) -> int:
@@ -341,6 +433,29 @@ def _linked_event_schedule_id(linked_schedules: Any, therm_schedule_id: str) -> 
                 if others:
                     return str(others[0])
 
+    return None
+
+
+def get_scheduled_temperature(home: Mapping[str, Any], room_id: str) -> float | None:
+    """Return the temperature the active heating schedule sets for a room now.
+
+    Args:
+        home: A home configuration dict (as stored in coordinator.homes).
+        room_id: The room to look up.
+
+    Returns:
+        The temperature in °C, or None if the schedule does not give one.
+    """
+    for schedule in home.get("schedules") or []:
+        if schedule.get("type") != SCHEDULE_TYPE_THERM or not schedule.get("selected"):
+            continue
+        zone_id = resolve_timetable_zone(schedule.get("timetable") or [], current_week_minutes())
+        for zone in schedule.get("zones") or []:
+            if zone.get("id") != zone_id:
+                continue
+            for room in zone.get("rooms") or []:
+                if room.get("id") == room_id:
+                    return safe_float(room.get("therm_setpoint_temperature"))
     return None
 
 

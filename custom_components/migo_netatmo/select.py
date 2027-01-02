@@ -6,14 +6,27 @@ import logging
 from typing import TYPE_CHECKING, override
 
 from homeassistant.components.select import SelectEntity
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant, ServiceResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, SCHEDULE_TYPE_THERM
-from .entity import MigoHomeControlEntity
+from .const import (
+    DEVICE_TYPE_GATEWAY,
+    DOMAIN,
+    FEATURE_WEEKLY_SCHEDULE,
+    HEATING_ALGORITHMS,
+    SCHEDULE_TYPE_THERM,
+)
+from .entity import MigoGatewayControlEntity, MigoHomeControlEntity
 from .entity_setup import register_dynamic_entities
-from .helpers import generate_unique_id
+from .helpers import (
+    generate_unique_id,
+    get_devices_by_type,
+    get_event_schedule,
+    get_heating_algorithm,
+    weekly_transitions,
+)
 
 if TYPE_CHECKING:
     from . import MigoConfigEntry
@@ -54,11 +67,28 @@ async def async_setup_entry(
         create_entities=_schedule_select,
     )
 
+    # Only for a gateway that reports its algorithm, so the select never has
+    # to guess a state.
+    register_dynamic_entities(
+        entry,
+        coordinator,
+        async_add_entities,
+        get_current_ids=lambda: [
+            device_id
+            for device_id, device in get_devices_by_type(coordinator, DEVICE_TYPE_GATEWAY).items()
+            if device.get("therm_heating_algorithm") in HEATING_ALGORITHMS
+        ],
+        create_entities=lambda device_id: [
+            MigoHeatingAlgorithmSelect(coordinator=coordinator, device_id=device_id, api=data.api)
+        ],
+    )
+
 
 class MigoScheduleSelect(MigoHomeControlEntity, SelectEntity):
     """MiGO Schedule select entity."""
 
     _attr_translation_key = "schedule"
+    _attr_supported_features = FEATURE_WEEKLY_SCHEDULE
 
     def __init__(
         self,
@@ -88,6 +118,21 @@ class MigoScheduleSelect(MigoHomeControlEntity, SelectEntity):
                 return schedule.get("name", f"Schedule {schedule.get('id')}")
         return None
 
+    async def async_get_weekly_schedule(self) -> ServiceResponse:
+        """Return the active week from the last completed coordinator refresh."""
+        home = self.coordinator.data.get("homes", {}).get(self._home_id, {})
+        try:
+            (heating,) = (
+                s for s in home.get("schedules", []) if s.get("type") == SCHEDULE_TYPE_THERM and s.get("selected")
+            )
+            water = get_event_schedule(home)
+            return {
+                "heating": weekly_transitions(heating),
+                "hot_water": weekly_transitions(water) if water is not None else None,
+            }
+        except (AttributeError, KeyError, OverflowError, TypeError, ValueError) as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unsupported_schedule") from err
+
     def _get_schedule_id_by_name(self, name: str) -> str | None:
         """Get schedule ID from its name."""
         schedules = self._home_data.get("schedules", [])
@@ -109,15 +154,51 @@ class MigoScheduleSelect(MigoHomeControlEntity, SelectEntity):
                 translation_placeholders={"schedule": option},
             )
 
-        _LOGGER.debug(
-            "Switching to schedule %s (id=%s) for home %s",
-            option,
-            schedule_id,
-            self._home_id,
-        )
+        _LOGGER.debug("Switching to schedule %s for home %s", schedule_id, self._home_id)
         await self._call_api_and_refresh(
             self._api.switch_home_schedule,
             home_id=self._home_id,
             schedule_id=schedule_id,
         )
-        _LOGGER.debug("Schedule switched to %s for home %s", option, self._home_id)
+        _LOGGER.debug("Schedule switched to %s for home %s", schedule_id, self._home_id)
+
+
+class MigoHeatingAlgorithmSelect(MigoGatewayControlEntity, SelectEntity):
+    """MiGO heating algorithm select entity."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "heating_algorithm"
+    _attr_options = HEATING_ALGORITHMS
+
+    def __init__(
+        self,
+        coordinator: MigoDataUpdateCoordinator,
+        device_id: str,
+        api: MigoApi,
+    ) -> None:
+        """Initialize the heating algorithm select entity."""
+        super().__init__(coordinator, device_id, api)
+        self._attr_unique_id = generate_unique_id("heating_algorithm", device_id)
+
+    @property
+    @override
+    def current_option(self) -> str | None:
+        """Return the algorithm reported by the gateway."""
+        algorithm = get_heating_algorithm(self.coordinator, self._device_id)
+        return algorithm if algorithm in HEATING_ALGORITHMS else None
+
+    @override
+    async def async_select_option(self, option: str) -> None:
+        """Change the heating algorithm."""
+        await self._call_api_optimistically(
+            self._api.set_heating_algorithm,
+            cache_key=f"heating_algorithm_{self._device_id}",
+            optimistic_value=option,
+            # The availability of the hysteresis number depends on it.
+            on_optimistic=self.coordinator.async_update_listeners,
+            # Kept until a later refresh reports the algorithm, so that number
+            # does not read the old one while the refresh is debounced.
+            clear_cache_on_success=False,
+            device_id=self._device_id,
+            algorithm=option,
+        )

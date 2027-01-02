@@ -146,6 +146,7 @@ class TestEnergySensorStates:
             "status": "ok",
         }
         coordinator: MigoDataUpdateCoordinator = init_integration.runtime_data.coordinator
+        coordinator._consumption_read.clear()  # As if half an hour had passed
 
         await coordinator.async_refresh()
         await hass.async_block_till_done()

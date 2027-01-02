@@ -12,15 +12,19 @@ must go through `redact()`. Add new keys here and both paths are covered.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Final
 
 REDACTED: Final = "**REDACTED**"
 
+_EMAIL: Final = re.compile(r"[^\s@\"'<>:,;=]{1,64}@[^\s@\"'<>:,;=]{1,255}")
+
 # Keys whose VALUE must never appear in a log or a diagnostics download.
 #
 # Deliberately absent: "id", "home_id", "device_id", "module_id", "room_id",
-# "bridge", "type". They are needed to make a support request actionable and
-# they identify nothing about the person or the place.
+# "bridge", "type". Logs need them to follow a request from one line to the
+# next. They are unique to an installation, so a diagnostics download replaces
+# them with aliases (see diagnostics.py).
 SENSITIVE_KEYS: Final = frozenset(
     {
         # Credentials
@@ -79,6 +83,28 @@ def mask_email(email: str) -> str:
     return f"{local[:1]}***@{domain}"
 
 
+def redact_text(text: str) -> str:
+    """Return text with every email address replaced, whatever field it is in."""
+    return _EMAIL.sub(REDACTED, text)
+
+
+def _redact_capability(item: Any) -> Any:
+    """Redact a gateway capability but keep its name, a technical term."""
+    redacted = redact(item)
+    if isinstance(item, dict) and isinstance(item.get("name"), str):
+        redacted["name"] = redact_text(item["name"])
+    return redacted
+
+
+def _redact_field(key: Any, value: Any) -> Any:
+    """Redact the value of one field, according to its name."""
+    if key in SENSITIVE_KEYS:
+        return REDACTED
+    if key == "capabilities" and isinstance(value, list):
+        return [_redact_capability(item) for item in value]
+    return redact(value)
+
+
 def redact(value: Any) -> Any:
     """Return a copy of value with every sensitive value replaced.
 
@@ -101,9 +127,11 @@ def redact(value: Any) -> Any:
         A redacted copy. The input is never mutated.
     """
     if isinstance(value, dict):
-        return {k: REDACTED if k in SENSITIVE_KEYS else redact(v) for k, v in value.items()}
+        return {k: _redact_field(k, v) for k, v in value.items()}
     if isinstance(value, list):
         return [redact(item) for item in value]
     if isinstance(value, tuple):
         return tuple(redact(item) for item in value)
+    if isinstance(value, str):
+        return redact_text(value)
     return value

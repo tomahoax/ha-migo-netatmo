@@ -3,14 +3,14 @@
 # reserved for Home Assistant core integrations).
 rules:
   # Bronze
-  action-setup: exempt  # no custom service actions
+  action-setup: done  # get_weekly_schedule registered in async_setup
   appropriate-polling: done  # configurable interval, default 300s
   brands: exempt  # custom integration (HACS)
   common-modules: done  # coordinator.py, entity.py, helpers.py, models.py
   config-flow-test-coverage: done
   config-flow: done
   dependency-transparency: done  # aiohttp only, in-package API client
-  docs-actions: exempt
+  docs-actions: done  # README
   docs-triggers: exempt
   docs-conditions: exempt
   docs-high-level-description: done  # README + docs/

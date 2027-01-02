@@ -22,8 +22,24 @@ API_SETHOMEDATA_URL: Final = f"{API_BASE_URL}/api/sethomedata"
 API_SWITCHHOMESCHEDULE_URL: Final = f"{API_BASE_URL}/api/switchhomeschedule"
 API_CHANGEHEATINGCURVE_URL: Final = f"{API_BASE_URL}/api/changeheatingcurve"
 API_SETHEATINGSYSTEM_URL: Final = f"{API_BASE_URL}/api/setheatingsystem"
+API_SETROOMMEASUREOFFSET_URL: Final = f"{API_BASE_URL}/api/setroommeasureoffset"
 API_SETCONFIGS_URL: Final = f"{API_BASE_URL}/syncapi/v1/setconfigs"
 API_CHANGEHEATINGALGO_URL: Final = f"{API_BASE_URL}/api/changeheatingalgo"
+API_CHANGEPIDPERIOD_URL: Final = f"{API_BASE_URL}/api/changepidperiod"
+# algo_type values, as sent by the MiGo app and echoed back in homesdata
+HEATING_ALGO_SIMPLE: Final = "simple_algo"
+HEATING_ALGO_PID: Final = "pid_algo"
+# supported_features flag of the select that can return its weekly schedule. It
+# keeps the action away from the integration's other selects.
+FEATURE_WEEKLY_SCHEDULE: Final = 1
+
+HEATING_ALGORITHMS: Final = [HEATING_ALGO_SIMPLE, HEATING_ALGO_PID]
+# heating_type values, as sent by the MiGo app. homesdata reports "unknown" until one is chosen
+HEATING_TYPES: Final = ["radiator", "subfloor"]
+DHW_CONTROLS: Final = ["instantaneous", "water_tank"]
+# Period of the PID algorithm in minutes, by the code the API uses for it
+PID_PERIODS: Final = {10: 2, 18: 3, 24: 4, 32: 5, 40: 6, 50: 7}
+
 API_GETMEASURE_URL: Final = f"{API_BASE_URL}/api/getmeasure"
 API_GETCONFIGS_URL: Final = f"{API_BASE_URL}/syncapi/v1/getconfigs"
 
@@ -151,7 +167,7 @@ MANUAL_SETPOINT_DURATION_STEP: Final = 5  # 5 minutes
 # Temperature offset
 TEMP_OFFSET_MIN: Final = -5.0
 TEMP_OFFSET_MAX: Final = 5.0
-TEMP_OFFSET_STEP: Final = 0.5
+TEMP_OFFSET_STEP: Final = 0.1
 
 # DHW temperature
 DHW_TEMP_MIN: Final = 45
@@ -169,13 +185,6 @@ HYSTERESIS_STEP: Final = 0.1
 HEATING_CURVE_MIN: Final = 0.0
 HEATING_CURVE_MAX: Final = 5.0
 HEATING_CURVE_STEP: Final = 0.1
-# No universal factory default exists for this value - it's installation-
-# specific (heating type, radiator sizing, ...) and never echoed back by any
-# API endpoint this integration calls (homesdata/homestatus/getconfigs all
-# confirmed, via a live debug-log capture, not to carry it). This is simply
-# the value MigoHeatingCurveNumber's no-data fallback uses - set per the
-# user's own calibrated value, not a Netatmo/Saunier Duval constant.
-DEFAULT_HEATING_CURVE: Final = 2.6
 
 # =============================================================================
 # Timing Constants
@@ -205,5 +214,4 @@ CONF_UPDATE_INTERVAL: Final = "update_interval"
 DEFAULT_MANUAL_SETPOINT_DURATION: Final = 180  # 3 hours in minutes
 DEFAULT_BOOST_DURATION: Final = 60  # 1 hour in minutes
 DEFAULT_DHW_TEMPERATURE: Final = 60  # °C
-DEFAULT_HYSTERESIS: Final = 1.6  # °C (deadband=15)
 DEFAULT_TEMP_OFFSET: Final = 0.0  # °C

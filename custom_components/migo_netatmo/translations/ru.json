@@ -64,12 +64,27 @@
           "update_interval": "Интервал обновления (секунды)"
         },
         "data_description": {
-          "update_interval": "Как часто опрашивать API (60-3600 секунд)"
+          "update_interval": "Максимальное время, через которое изменение из приложения MiGo появится в Home Assistant (60-3600 секунд). Чем меньше значение, тем больше запросов к MiGo, а их число ограничено."
         }
       }
     }
   },
+  "services": {
+    "get_weekly_schedule": {
+      "name": "Получить расписание на неделю",
+      "description": "Показать расписание отопления и горячего водоснабжения на момент последнего обновления."
+    }
+  },
   "exceptions": {
+    "hold_out_of_range": {
+      "message": "Выберите время в пределах следующих 12 часов."
+    },
+    "no_manual_hold": {
+      "message": "Ручной режим в комнате не включён. Сначала задайте температуру."
+    },
+    "unsupported_schedule": {
+      "message": "Не удалось прочитать активное расписание. Проверьте, что заданы все фиксированные интервалы для одной комнаты и не более одного модуля горячего водоснабжения."
+    },
     "auth_failed": {
       "message": "Ошибка аутентификации в API MiGO: {error}"
     },
@@ -84,15 +99,35 @@
     },
     "schedule_not_found": {
       "message": "Расписание {schedule} не найдено"
+    },
+    "hot_water_out_of_range": {
+      "message": "Температура горячей воды должна быть от {min} до {max} °C."
     }
   },
   "entity": {
+    "calendar": {
+      "programme": {
+        "name": "Расписание отопления"
+      }
+    },
     "binary_sensor": {
       "boiler_status": {
         "name": "Состояние котла"
       },
       "boiler_error": {
         "name": "Ошибка котла"
+      },
+      "maintenance": {
+        "name": "Требуется обслуживание"
+      },
+      "water_pressure": {
+        "name": "Предупреждение о давлении воды"
+      },
+      "boiler_error_internal": {
+        "name": "Внутренняя ошибка котла"
+      },
+      "preheating": {
+        "name": "Предварительный нагрев"
       },
       "reachable": {
         "name": "Устройство доступно"
@@ -109,7 +144,6 @@
     },
     "climate": {
       "thermostat": {
-        "name": "Термостат",
         "state_attributes": {
           "preset_mode": {
             "state": {
@@ -124,6 +158,9 @@
       }
     },
     "datetime": {
+      "hold_until": {
+        "name": "Ручной режим до"
+      },
       "away_until": {
         "name": "Отсутствие до"
       }
@@ -138,6 +175,9 @@
       "temperature_offset": {
         "name": "Смещение температуры"
       },
+      "pid_period": {
+        "name": "Период ПИД"
+      },
       "hysteresis": {
         "name": "Порог гистерезиса"
       },
@@ -146,6 +186,13 @@
       }
     },
     "select": {
+      "heating_algorithm": {
+        "name": "Алгоритм отопления",
+        "state": {
+          "simple_algo": "Простой (гистерезис)",
+          "pid_algo": "Расширенный (ПИД)"
+        }
+      },
       "schedule": {
         "name": "Активное расписание"
       }
@@ -156,6 +203,9 @@
       },
       "daily_boiler_runtime": {
         "name": "Ежедневное время работы котла"
+      },
+      "flow_setpoint": {
+        "name": "Запрошенная температура подачи"
       },
       "energy_elec_heating": {
         "name": "Электричество на отопление"
@@ -197,6 +247,20 @@
       },
       "wifi_strength": {
         "name": "Сигнал WiFi"
+      },
+      "heating_type": {
+        "name": "Система отопления",
+        "state": {
+          "radiator": "Радиаторы",
+          "subfloor": "Тёплый пол"
+        }
+      },
+      "dhw_storage": {
+        "name": "Система горячего водоснабжения",
+        "state": {
+          "instantaneous": "Проточная",
+          "water_tank": "Накопительная"
+        }
       }
     },
     "switch": {
@@ -211,6 +275,15 @@
       },
       "dhw_always_on": {
         "name": "ГВС всегда включено"
+      }
+    },
+    "water_heater": {
+      "hot_water": {
+        "name": "Горячая вода",
+        "state": {
+          "eco": "По расписанию",
+          "performance": "Всегда включено"
+        }
       }
     }
   }

@@ -32,9 +32,10 @@ These endpoints are used by the MiGO app but are **not documented** in the offic
 | `/api/sethomedata` | Anticipation, manual setpoint duration, Away mode with an optional return time (`therm_mode`/`therm_mode_endtime`) |
 | `/api/changeheatingcurve` | Heating curve (slope) adjustment |
 | `/api/setheatingsystem` | Heating type configuration |
-| `/api/changeheatingalgo` | Hysteresis threshold |
+| `/api/changeheatingalgo` | Heating algorithm, hysteresis threshold |
 | `/api/getmeasure` | Historical data and boiler consumption |
-| `/syncapi/v1/setconfigs` | DHW temperature, temperature offset, DHW always-on |
+| `/api/setroommeasureoffset` | Temperature offset (room calibration) |
+| `/syncapi/v1/setconfigs` | DHW temperature, DHW always-on |
 
 ### Why `/api/setstate` Instead of `/api/setroomthermpoint`?
 
@@ -88,11 +89,14 @@ scope=all_scopes
 ### POST `/api/homesdata`
 Retrieves the static configuration of homes (structure, schedules, modules).
 
+On a MiGo gateway, adding `detailed_config` to the same poll returned two settings absent from the ordinary response. The gateway module reports `heating_curve_slope` in tenths and `simple_heating_algo_deadband` as a zero-based step. A slope of 13 means 1.3 and a deadband of 0 means 0.1 °C. Each reported value supersedes the corresponding cached value for that gateway. Other gateways may omit either field.
+
 **Request:**
 ```json
 {
   "device_types": ["NAVaillant"],
   "sync_measurements": true,
+  "detailed_config": true,
   "app_identifier": "app_thermostat_sdbg",
   "home_id": null,
   "app_type": "app_thermostat_sdbg"
@@ -121,8 +125,9 @@ Retrieves the static configuration of homes (structure, schedules, modules).
 | `id` | MAC address |
 | `type` | `NAVaillant` |
 | `subtype` | `NAEbusSdbg` |
+| `therm_heating_algorithm` | Heating algorithm: `simple_algo` (hysteresis) or `pid_algo` (advanced). Only returned with `"detailed_config": true` in the request |
 | `oem_serial` | OEM serial number |
-| `dhw_control` | DHW control type: `instantaneous` |
+| `dhw_control` | DHW control type: `instantaneous` or `water_tank` |
 | `reachable` | Connected or not |
 | `modules_bridged` | List of connected thermostats |
 
@@ -231,7 +236,7 @@ Retrieves real-time data (temperatures, states).
 #### NAVaillant (Gateway)
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | string | MAC address (e.g., `70:ee:50:6b:e3:6a`) |
+| `id` | string | MAC address (e.g., `70:ee:50:00:00:01`) |
 | `type` | string | `NAVaillant` |
 | `subtype` | string | `NAEbusSdbg` |
 | `wifi_strength` | int | WiFi signal strength (0-100) |
@@ -240,19 +245,19 @@ Retrieves real-time data (temperatures, states).
 | `hardware_version` | int | Hardware version (e.g., 237) |
 | `oem_serial` | string | Complete OEM serial number |
 | `boiler_id` | string | Boiler ID |
-| `boiler_error` | array | List of boiler errors |
+| `boiler_error` | array | List of boiler errors. The MiGo app recognizes `maintenance`, `water_pressure` and `boiler_error_internal` |
 | `ebus_error` | bool | eBus error |
 | `emf_avail` | bool | EMF available |
 | `dhw_enabled` | bool | DHW enabled |
 | `dhw_setpoint_endtime` | int | DHW boost end time (timestamp) |
 | `outdoor_temperature` | float | Outdoor temperature |
-| `simple_heating_algo_deadband` | int | Hysteresis deadband (see `/api/changeheatingalgo`) - documented, but **not seen in a live capture**; treat as unconfirmed |
+| `simple_heating_algo_deadband` | int | Read from detailed homesdata. Do not rely on homestatus for this field. |
 | `sequence_id` | int | Sequence ID |
 
 #### NAThermVaillant (Thermostat)
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | string | MAC address (e.g., `07:00:00:6b:d5:9a`) |
+| `id` | string | MAC address (e.g., `04:00:00:00:00:01`) |
 | `type` | string | `NAThermVaillant` |
 | `bridge` | string | Parent gateway ID |
 | `battery_level` | int | Battery level (mV, e.g., 3772) |
@@ -479,7 +484,7 @@ Sets the heating system type.
 ```json
 {
   "device_id": "<gateway_mac_address>",
-  "heating_type": "radiator|convector|floor_heating|unknown"
+  "heating_type": "radiator|subfloor"
 }
 ```
 
@@ -487,8 +492,7 @@ Sets the heating system type.
 | Type | Description |
 |------|-------------|
 | `radiator` | Radiators |
-| `convector` | Convector heaters |
-| `floor_heating` | Floor heating |
+| `subfloor` | Underfloor heating |
 | `unknown` | Unknown/Not set |
 
 ---
@@ -507,14 +511,25 @@ Sets the heating curve (slope).
 **Notes:**
 - `slope` value is 10x the displayed value (e.g., 14 = 1.4)
 - Range: 5-35 (0.5-3.5 in UI)
-- Default: 14 (1.4) as captured on the test installation this endpoint was traced from - **not a universal factory default**. This is an installation-specific calibration value (heating type, radiator sizing, ...) with no discoverable "true default": the API never echoes it back (see `docs/entities.md`'s note on `number.migo_{home}_heating_curve`), and a second real installation was confirmed at `2.6` instead during later development. `const.DEFAULT_HEATING_CURVE` (the heating curve number entity's no-data fallback) is a plain constant, not derived from this endpoint in any way - edit it to match your own installation
+- Default: 14 (1.4) as captured on the test installation this endpoint was traced from. This is **not a universal factory default**: the value depends on the installation (heating type, radiator sizing), and a second one was confirmed at `2.6`
+- Read back from `heating_curve_slope` in [`/api/homesdata`](#post-apihomesdata), requested with `detailed_config`. A gateway may omit it
 
 ---
 
 ### POST `/api/changeheatingalgo`
-Sets the heating algorithm hysteresis threshold.
+Selects the heating algorithm, or sets the hysteresis threshold.
 
-**Request:**
+**Request - Select the algorithm:**
+```json
+{
+  "device_id": "<gateway_mac_address>",
+  "algo_type": "pid_algo"
+}
+```
+
+`algo_type` is `simple_algo` (hysteresis) or `pid_algo` (advanced). Without `algo_params` the gateway keeps its stored threshold. Read the result back from `therm_heating_algorithm` in `homesdata`.
+
+**Request - Set the hysteresis threshold** (always selects `simple_algo`):
 ```json
 {
   "device_id": "<gateway_mac_address>",
@@ -543,15 +558,24 @@ Sets the heating algorithm hysteresis threshold.
   - 1.6°C → `high_deadband = 15` (default)
   - 1.8°C → `high_deadband = 17`
   - 2.0°C → `high_deadband = 19`
-- Documented (not independently confirmed) to be returned in homestatus as
-  `simple_heating_algo_deadband` on the gateway module - **not present in a
-  live homestatus capture taken during later development**, reported
-  alongside the hysteresis number entity's read side not reflecting a
-  change made from the MiGo app. If a future capture confirms where the
-  live value actually lives (homestatus, getconfigs, or elsewhere), update
-  `number.py`'s `MigoHysteresisNumber._native_value_fallback` accordingly -
-  until then, treat this endpoint and entity as write-only in practice
-- To convert back, if this field is ever found: hysteresis = (`simple_heating_algo_deadband` + 1) / 10
+- Read the gateway module in detailed homesdata. Hysteresis = (`simple_heating_algo_deadband` + 1) / 10.
+
+---
+
+### POST `/api/changepidperiod`
+Sets the period of the advanced (PID) algorithm.
+
+**Request:**
+```json
+{
+  "device_id": "<gateway_mac_address>",
+  "period": 32
+}
+```
+
+**Notes:**
+- `period` is a code: 10, 18, 24, 32, 40 and 50 stand for 2, 3, 4, 5, 6 and 7 minutes
+- Read it back from `pid_algo_period` on the gateway in `homesdata`, requested with `detailed_config`
 
 ---
 
@@ -626,20 +650,6 @@ Sets module or room configuration.
 }
 ```
 
-**Request - Set Temperature Offset:**
-```json
-{
-  "home_id": "<home_id>",
-  "home": {
-    "id": "<home_id>",
-    "rooms": [{
-      "id": "<room_id>",
-      "therm_setpoint_offset": -1.5
-    }]
-  }
-}
-```
-
 **Notes for DHW Temperature:**
 - Range: 45-65°C
 
@@ -650,21 +660,38 @@ Sets module or room configuration.
   "Toujours activée" toggle: forces the boiler to never suspend DHW heating,
   overriding the active schedule's per-slot production setting.
 
-**Notes for Temperature Offset:**
+---
+
+### POST `/api/setroommeasureoffset`
+Sets the temperature offset (calibration) of a room.
+
+**Request:**
+```json
+{
+  "home_id": "<home_id>",
+  "room_id": "<room_id>",
+  "device_type": "NAVaillant",
+  "data_type": "temperature",
+  "offset": -1.5
+}
+```
+
+**Notes:**
 - Range: -5.0 to +5.0°C
-- Step: 0.5°C
-- **`home_id` at the request root**, matching the DHW calls above - added
-  after a live report that an earlier build (`home.id` only, no root-level
-  `home_id`) neither set nor read back the real value: the request looked
-  structurally valid and got a 200, but the offset never actually took
-  effect server-side. Not independently confirmed by a fresh mitmproxy
-  capture the way the DHW calls were - if this still doesn't take effect,
-  that capture is the next step
+- Step: 0.1°C
+- Read back from `measure_offset_NAVaillant_temperature` on the room in `homesdata`
 
 ---
 
 ### POST `/api/synchomeschedule`
 Modifies a schedule (zones, temperatures, times).
+
+This integration does not call this endpoint. The notes below were reported and tested by users in [issue #38](https://github.com/tomahoax/ha-migo-netatmo/issues/38), on homes with one heating room and linked heating and hot water schedules:
+
+- One edit in the app sends two JSON requests: the active `event` schedule (hot water) first, then the active `therm` schedule (heating). Each has its own `schedule_id` and the same `home_id`.
+- `zones` and `timetable` are JSON arrays, not JSON-encoded strings.
+- Keep the existing `away_temp` and `hg_temp` values.
+- An `ok` response does not prove that the change was saved. Read `homesdata` again and compare both timetables.
 
 **Request - Heating Schedule (type: therm):**
 ```json
@@ -811,7 +838,7 @@ device_id=<gateway_mac>&module_id=<thermostat_mac>&scale=1day&type=sum_boiler_on
 **Parameters:**
 | Parameter | Required | Type | Description |
 |-----------|----------|------|-------------|
-| `device_id` | Yes | string | The gateway device MAC address (e.g., `70:ee:50:6b:e3:6a`) |
+| `device_id` | Yes | string | The gateway device MAC address (e.g., `70:ee:50:00:00:01`) |
 | `module_id` | Yes | string | The thermostat module MAC address (e.g., `04:00:00:6b:e3:6a`) |
 | `scale` | Yes | string | Time scale: `30min`, `1hour`, `3hours`, `1day`, `1week`, `1month` |
 | `type` | Yes | string | Comma-separated measure types |
@@ -827,8 +854,9 @@ device_id=<gateway_mac>&module_id=<thermostat_mac>&scale=1day&type=sum_boiler_on
 | `sum_energy_gaz_hot_water` | Wh | Gas burned for domestic hot water |
 | `sum_energy_elec_heating` | Wh | Boiler electricity use for heating |
 | `sum_energy_elec_hot_water` | Wh | Boiler electricity use for hot water |
+| `flow_setpoint` | °C | Requested heating water temperature, 0 for none (`5min` scale) |
 
-> **All six can be requested in a single call.** The response carries one value per
+> **The first six can be requested in a single call.** The response carries one value per
 > requested type, positionally, in the order requested. Verified against a live
 > NAVaillant gateway, so the energy measures cost no extra requests.
 
@@ -868,11 +896,13 @@ The body comes back in one of two shapes, and both are seen in practice:
   `beg_time + index * step_time`.
 
 The scale determines the granularity (e.g. `1day` returns daily totals). The
-integration requests `1day`.
+integration requests `1day`, and `5min` for `flow_setpoint`.
 
 **Notes:**
 - Used by this integration for the **Daily boiler runtime** sensor and the four
   energy sensors
+- `flow_setpoint` is the heating water temperature the thermostat asks the boiler for,
+  in °C, with 0 for no request. New rows arrive about every 10 minutes
 - The energy measures are what the Energy dashboard accepts (`device_class: energy`
   in kWh). The runtime measure is not, and no arithmetic on it can be: the dashboard
   filters on device class and unit, not on state class

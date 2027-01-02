@@ -32,6 +32,10 @@ class MigoEntity(CoordinatorEntity["MigoDataUpdateCoordinator"]):
     # True so they stay available while reporting the device as unreachable
     _ignore_reachable = False
 
+    def _is_home_available(self, home_id: str | None) -> bool:
+        """Return False when MiGo refused the status of this home."""
+        return home_id not in self.coordinator.unavailable_homes
+
 
 class MigoRoomEntity(MigoEntity):
     """Base class for MiGO room-based entities (climate, room sensors).
@@ -57,8 +61,12 @@ class MigoRoomEntity(MigoEntity):
     @property
     @override
     def available(self) -> bool:
-        """Return False when the room's thermostat is unreachable."""
+        """Return False when the room is gone or its thermostat is unreachable."""
         if not super().available:
+            return False
+        # Checked before _ignore_reachable: a room the API stopped reporting is
+        # not "reporting unreachable", it is simply gone.
+        if self._room_id not in self.coordinator.rooms or not self._is_home_available(self._room_data.get("home_id")):
             return False
         if self._ignore_reachable:
             return True
@@ -111,8 +119,11 @@ class MigoDeviceEntity(MigoEntity):
     @property
     @override
     def available(self) -> bool:
-        """Return False when the device reports itself unreachable."""
+        """Return False when the device is gone or reports itself unreachable."""
         if not super().available:
+            return False
+        # Checked before _ignore_reachable, same as for rooms.
+        if self._device_id not in self.coordinator.devices or not self._is_home_available(self._home_id):
             return False
         if self._ignore_reachable:
             return True
@@ -194,6 +205,12 @@ class MigoHomeEntity(MigoEntity):
 
     @property
     @override
+    def available(self) -> bool:
+        """Return False when the home is gone or MiGo refused its status."""
+        return super().available and self._home_id in self.coordinator.homes and self._is_home_available(self._home_id)
+
+    @property
+    @override
     def device_info(self) -> DeviceInfo:
         """Return device info for the Gateway device."""
         if gateway_mac := get_gateway_mac_for_home(self.coordinator, self._home_id):
@@ -243,6 +260,12 @@ class MigoThermostatHomeEntity(MigoEntity):
     def _home_data(self) -> HomeConfig:
         """Get current home data."""
         return self.coordinator.homes.get(self._home_id, {})
+
+    @property
+    @override
+    def available(self) -> bool:
+        """Return False when the home is gone or MiGo refused its status."""
+        return super().available and self._home_id in self.coordinator.homes and self._is_home_available(self._home_id)
 
     @property
     @override

@@ -33,8 +33,8 @@ what kind of thing it is, not by matching a neighbor at random:
 
 | Card | `entity_category` | What belongs there |
 |------|--------------------|---------------------|
-| **Controls** | *(unset)*, writable domain | An operational toggle/action with an immediate, user-facing effect - something you'd actually flip day to day (DHW boost, Away mode, Away until, Heating anticipation, the active schedule, the climate entity itself). |
-| **Configuration** | `config` | A setpoint or tuning value you set occasionally and mostly leave alone (DHW temperature, heating curve, hysteresis, manual setpoint duration, temperature offset). |
+| **Controls** | *(unset)*, writable domain | An operational toggle/action with an immediate, user-facing effect - something you'd actually flip day to day (DHW boost, Away mode, Away until, the active schedule, the climate and water heater entities). |
+| **Configuration** | `config` | A setpoint or tuning value you set occasionally and mostly leave alone (Heating anticipation, DHW always on, DHW temperature, heating curve, hysteresis, manual setpoint duration, temperature offset). |
 | **Sensors** | *(unset)*, read-only domain | A measured or derived value you monitor (temperatures, boiler mode, scheduled DHW state). |
 | **Diagnostic** | `diagnostic` | Read-only technical/troubleshooting data (signal strength, battery, error flags) - plus a read-only companion to a Controls entity, when its only purpose is history graphs or automation triggers rather than being the entity a user interacts with (Away mode's binary_sensor companion to its switch). |
 
@@ -58,7 +58,12 @@ these would just repeat that card.
 |------|----------|-------------|
 | **Auto** | `schedule` | Follows the active schedule from MiGO app |
 | **Heat** | `manual` | Manual override using configured duration (see "Manual setpoint duration" setting) |
-| **Off** | `hg` | Frost guard protection (keeps minimum temperature) |
+| **Off** | room `hg` | The same as the Hot water only preset: no heating in the whole home, hot water stays on |
+
+`climate.turn_on` selects Auto when the thermostat is off, so the room goes back to
+its schedule (this also ends Away). It does nothing when it is already on. Selecting
+Heat while the thermostat is off holds the temperature the schedule sets for that
+moment (20 °C without one), not the 7 °C that MiGo reports while it is off.
 
 ### Presets
 
@@ -102,11 +107,26 @@ see `climate.MigoClimate._home_therm_mode` for the exact precedence.
 
 ---
 
+## Water heater
+
+| Entity ID Pattern | Name | Device | Description |
+|-------------------|------|--------|-------------|
+| `water_heater.migo_{home}_hot_water` | Hot water | Gateway | Target temperature (45-60°C, `dhw_setpoint_temperature`) and mode (`dhw_always_on`) |
+
+| Mode | API value | Description |
+|------|-----------|-------------|
+| `eco` | `dhw_always_on: false` | Follows the active hot water schedule |
+| `performance` | `dhw_always_on: true` | Hot water is always on |
+
+Home Assistant only allows its own mode names. The interface shows them as
+"Follows the schedule" and "Always on". A setting MiGo does not report is unknown.
+
+---
+
 ## Sensors
 
-Four sensors are marked *disabled by default*: the two signal strengths and the two
-firmware versions. They are verbose diagnostics, so a fresh install creates them
-switched off to save recorder storage. Enable any of them from the device page or
+The signal strengths, the firmware versions, the installed equipment and the
+requested flow temperature are *disabled by default*. Enable any of them from the device page or
 from **Settings** → **Devices & services** → **Entities**, filtering on
 **Disabled**. Your choice persists across integration updates.
 
@@ -137,6 +157,9 @@ from **Settings** → **Devices & services** → **Entities**, filtering on
 | `sensor.migo_{gateway}_electricity_for_heating` | Electricity for heating | kWh | The boiler's own electricity use for heating |
 | `sensor.migo_{gateway}_electricity_for_hot_water` | Electricity for hot water | kWh | The boiler's own electricity use for hot water |
 | `sensor.migo_{gateway}_daily_boiler_runtime` | Daily Boiler Runtime | s | Daily boiler operation time |
+| `sensor.migo_{gateway}_requested_flow_temperature` | Requested flow temperature | °C | Water temperature the thermostat asks the boiler for, 0 when it asks for no heating (diagnostic). Disabled by default: it costs one more request per update, only made while it is enabled |
+| `sensor.migo_{home}_heating_type` | Heating System | - | Radiators or underfloor heating, read-only (`therm_heating_type`). Disabled by default. `unknown` when MiGo has no type stored |
+| `sensor.migo_{home}_dhw_storage` | Hot Water System | - | Instantaneous or storage tank, read-only (`dhw_control`). Disabled by default |
 
 The four energy sensors are `device_class: energy`, `state_class: total_increasing`,
 in kWh, so they can be added to the Energy dashboard directly. Values are read in Wh
@@ -147,6 +170,10 @@ and must not be added there. Home Assistant accepts `device_class: energy` for b
 source types, and a gas figure measured in kWh has no alternative device class:
 `device_class: gas` requires a volume unit. See
 [Energy Dashboard Integration](../README.md#energy-dashboard-integration).
+
+The requested flow temperature comes from a 5-minute history that the gateway updates
+about every 10 minutes. It is `unknown` when the newest reading is more than 45 minutes
+old. It is a request, not a measured water temperature.
 
 The daily boiler runtime sensor:
 - `device_class`: duration
@@ -161,7 +188,7 @@ instead; see
 
 **Data Source:**
 - Retrieved via `/api/getmeasure` endpoint using gateway `device_id` and thermostat `module_id`
-- The gateway MAC address (e.g., `70:ee:50:6b:e3:6a`) is used as the device identifier
+- The gateway MAC address (e.g., `70:ee:50:00:00:01`) is used as the device identifier
 - Uses form-data format (legacy Netatmo API)
 
 **Extra Attributes:**
@@ -182,9 +209,13 @@ instead; see
 
 | Entity ID Pattern | Name | Device Class | Description |
 |-------------------|------|--------------|-------------|
-| `binary_sensor.migo_{home}_boiler_error` | Boiler Error | problem | Boiler error detected |
+| `binary_sensor.migo_{home}_boiler_error` | Boiler Error | problem | Any boiler error or warning reported by the gateway |
+| `binary_sensor.migo_{home}_maintenance_required` | Maintenance Required | problem | The boiler asks for maintenance |
+| `binary_sensor.migo_{home}_water_pressure_warning` | Water Pressure Warning | problem | The boiler reports a water pressure problem. The gateway gives no value in bar |
+| `binary_sensor.migo_{home}_internal_boiler_fault` | Internal Boiler Fault | problem | The boiler reports an internal fault |
 | `binary_sensor.migo_{home}_ebus_error` | eBus Error | problem | eBus communication error |
-| `binary_sensor.migo_{home}_away_mode` | Away Mode | - | Home-level Away flag (`therm_mode == "away"`). Read-only companion to `switch.migo_{home}_away_mode`. |
+| `binary_sensor.migo_{gateway}_device_reachable` | Device Reachable | connectivity | Gateway is connected to MiGo. Stays available while the other gateway entities are not |
+| `binary_sensor.migo_{home}_away_mode` | Away Mode | - | Home-level Away flag (`therm_mode == "away"`). Read-only companion to `switch.migo_{home}_away_mode`. Disabled by default on new installs. |
 | `binary_sensor.migo_{home}_dhw_schedule` | Scheduled DHW | - | Whether hot water production is enabled for the *currently active* time slot of the selected DHW (`event`-type) schedule. Forced `off` while Away is active, even if the schedule/slot itself can't be resolved. State is `unknown` (never a guessed value) if it can't be resolved and Away is not active. See [API Reference](api/reference.md#event-dhw-schedules) for how the slot is resolved. |
 
 ### Thermostat Binary Sensors
@@ -192,6 +223,7 @@ instead; see
 | Entity ID Pattern | Name | Device Class | Description |
 |-------------------|------|--------------|-------------|
 | `binary_sensor.migo_{home}_boiler_status` | Boiler Status | running | Boiler is heating |
+| `binary_sensor.migo_{home}_preheating` | Preheating | running | The room is being heated ahead of its next scheduled temperature (`anticipating`). Differs from `switch.migo_{home}_anticipation`, which only allows it |
 | `binary_sensor.migo_{home}_reachable` | Device Reachable | connectivity | Thermostat is reachable |
 
 ---
@@ -203,7 +235,7 @@ instead; see
 | `switch.migo_{home}_dhw_boost` | DHW Boost | Gateway | Hot water temperature boost |
 | `switch.migo_{home}_anticipation` | Heating Anticipation | Home | Predictive heating |
 | `switch.migo_{home}_away_mode` | Away Mode | Gateway | Home-wide Away flag. Writes via `sethomedata` with an explicit `endtime=None` (rather than `setthermmode`, which has no such parameter), so toggling from here also clears any return time set via `datetime.migo_{home}_away_until` or the MiGo app itself. Never touches room state, so the room-level boiler quick-action (Normal/DHW only) is always untouched; real Frost guard (the home-level third quick-action state) shares the same underlying field as Away, so it is replaced if active, same as in the MiGo app itself. |
-| `switch.migo_{home}_dhw_always_on` | DHW Always On | Gateway | Matches the MiGo app's "Toujours activée" DHW setting: forces the boiler to never suspend hot water heating, overriding the active schedule's per-slot production setting. Read/write via `getconfigs`/`setconfigs`'s `dhw_always_on`, the same module-level config field pair as `number.migo_{home}_dhw_temperature`. |
+| `switch.migo_{home}_dhw_always_on` | DHW Always On | Gateway | Matches the MiGo app's "Toujours activée" DHW setting: forces the boiler to never suspend hot water heating, overriding the active schedule's per-slot production setting. Read/write via `getconfigs`/`setconfigs`'s `dhw_always_on`, the same module-level config field pair as `number.migo_{home}_dhw_temperature`. Disabled by default on new installs: the water heater has it as its mode. |
 
 ---
 
@@ -213,9 +245,10 @@ instead; see
 
 | Entity ID Pattern | Name | Range | Description |
 |-------------------|------|-------|-------------|
-| `number.migo_{home}_dhw_temperature` | DHW Temperature | 45-60°C | Hot water temperature setpoint |
-| `number.migo_{home}_hysteresis` | Hysteresis Threshold | 0.1-2.0°C | Heating algorithm threshold |
-| `number.migo_{home}_heating_curve` | Heating Curve | 0.0-5.0 | Heating curve slope adjustment. Write-only: never echoed back by the API, so this always shows either what was last set from Home Assistant or `DEFAULT_HEATING_CURVE` (`const.py`) - never the boiler's real current value on its own |
+| `number.migo_{home}_dhw_temperature` | DHW Temperature | 45-60°C | Hot water temperature setpoint. Disabled by default on new installs: the water heater has it |
+| `number.migo_{home}_hysteresis` | Hysteresis Threshold | 0.1-2.0°C | Heating algorithm threshold. Follows changes made in the MiGo app. If the gateway does not report it, shows the last known value (restored after a restart), or `unknown` |
+| `number.migo_{home}_pid_period` | PID Period | 2-7 min | Period of the advanced (PID) algorithm. Only created when the gateway reports it, and only available while that algorithm is selected. Follows changes made in the MiGo app |
+| `number.migo_{home}_heating_curve` | Heating Curve | 0.0-5.0 | Heating curve slope adjustment. Follows changes made in the MiGo app. If the gateway does not report it, shows the last known value (restored after a restart), or `unknown` |
 
 ### Home Controls
 
@@ -227,7 +260,7 @@ instead; see
 
 | Entity ID Pattern | Name | Range | Description |
 |-------------------|------|-------|-------------|
-| `number.migo_{room}_temperature_offset` | Temperature Offset | -5.0 to +5.0°C | Room temperature calibration |
+| `number.migo_{room}_temperature_offset` | Temperature Offset | -5.0 to +5.0°C | Room temperature calibration, in 0.1°C steps. Follows changes made in the MiGo app |
 
 ---
 
@@ -235,7 +268,16 @@ instead; see
 
 | Entity ID Pattern | Name | Options | Description |
 |-------------------|------|---------|-------------|
-| `select.migo_{home}_schedule` | Active Schedule | (Your configured schedules) | Switch between schedules |
+| `select.migo_{home}_heating_algorithm` | Heating Algorithm | Simple (hysteresis), Advanced (PID) | Same choice as in the MiGo app. Only created when the gateway reports its algorithm. With the advanced one, the hysteresis threshold has no effect and is unavailable |
+| `select.migo_{home}_schedule` | Active Schedule | (Your configured schedules) | Switch between schedules. To build a weekly programme in Home Assistant, see [Weekly scheduling](../README.md#weekly-scheduling) |
+
+---
+
+## Calendar
+
+| Entity ID Pattern | Name | Description |
+|-------------------|------|-------------|
+| `calendar.migo_{home}_heating_programme` | Heating Programme | The active heating schedule, one event per time slot with the profile name and temperature. Read-only. Repeats every week in Home Assistant's time zone. Only created for a home with one heating room and fixed times, and unavailable when the active schedule is not like that |
 
 ---
 
@@ -243,6 +285,7 @@ instead; see
 
 | Entity ID Pattern | Name | Description |
 |-------------------|------|-------------|
+| `datetime.migo_{home}_hold_until` | Manual Hold Until | End of the manual temperature in progress (`therm_setpoint_end_time`), empty without one. Setting it moves the end of the running hold, at most 12 hours ahead, and keeps its temperature. It can't start a hold: set a temperature on the climate entity for that. |
 | `datetime.migo_{home}_away_until` | Away Until | Sets a return date/time when activating Away, matching the MiGo app's own option. Writes via `sethomedata`'s `therm_mode`/`therm_mode_endtime`, activating Away and setting the return time in one action - separate from `switch.migo_{home}_away_mode`, which stays on the simpler indefinite on/off call. `therm_mode_endtime` is echoed back on `homesdata`, so the value survives a Home Assistant restart and reflects a return time set directly in the MiGo app, as long as `therm_mode` is still `"away"`. Home Assistant's `datetime` platform has no way to clear a value back to empty from its own more-info dialog - toggling `switch.migo_{home}_away_mode` (either direction) clears it, server-side included. There is no way to clear just the return time while staying Away indefinitely (a dedicated button for that, `reset_away_until`, was removed as redundant) - toggling Away off and back on is the only way. |
 
 ---

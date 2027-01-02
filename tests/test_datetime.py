@@ -15,6 +15,8 @@ from custom_components.migo_netatmo.datetime import MigoAwayReturnDateTime
 # mock_coordinator fixture lives in conftest.py, shared across test modules.
 
 
+# Keep the fixed December 2026 return times in the future.
+@pytest.mark.freeze_time("2026-12-01")
 class TestMigoAwayReturnDateTime:
     """Tests for the Away return date/time entity.
 
@@ -62,7 +64,7 @@ class TestMigoAwayReturnDateTime:
 
         await entity.async_set_value(value)
 
-        assert cache == {}
+        assert cache.keys() == {"temperature_control_mode_home_123"}  # its own value is gone
 
     @pytest.mark.asyncio
     async def test_set_value_rejects_past_datetime(self, entity, cache):

@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import TYPE_CHECKING, Any, Final
 
 import aiohttp
 
-from ..redact import redact
+from ..redact import redact, redact_text
 from .exceptions import MigoApiError, MigoConnectionError
 
 _LOGGER = logging.getLogger(__name__)
 
-# Server error bodies reach a user-facing notification, so they are truncated
-# there. The untruncated text still goes to the debug log.
+# Server error bodies reach a user-facing notification and shared logs, so they
+# are redacted and truncated. The full text only goes to the raw logger below.
 ERROR_BODY_MAX_LENGTH: Final = 200
 
 # Opt-in channel for unredacted payloads. A child logger inherits its parent's
@@ -73,24 +74,59 @@ def _as_json_object(payload: object) -> dict[str, Any]:
     return payload
 
 
+async def _read_json(response: aiohttp.ClientResponse) -> object:
+    """Decode a response body as JSON, mapping a decode failure to MigoApiError.
+
+    aiohttp raises ValueError (JSONDecodeError) on a body that is not valid
+    JSON, and ContentTypeError (a ClientError) on a non-JSON Content-Type, for
+    example an HTML error page served with a 200 status.
+
+    Raises:
+        MigoApiError: If the body is not valid JSON.
+    """
+    try:
+        return await response.json()
+    except (ValueError, aiohttp.ContentTypeError) as err:
+        raise MigoApiError(f"Invalid JSON in API response: {err}") from err
+
+
 def _summarise_error_body(body: str) -> str:
     """Return a short, safe form of a server error body for a user-facing error.
 
     The full body ends up in a Home Assistant error notification through the
     api_error translation placeholder, which gives an untrusted backend an
-    arbitrary-text channel into the frontend, usable for phishing. The complete
-    text is still written to the debug log, where it is genuinely useful.
+    arbitrary-text channel into the frontend, usable for phishing. It is also
+    written to logs that users share, so personal data is redacted first. The
+    complete text only goes to the opt-in raw logger.
 
     Args:
         body: The raw response body.
 
     Returns:
-        The body collapsed to one line and truncated.
+        The body redacted, collapsed to one line and truncated.
     """
-    collapsed = " ".join(body.split())
+    try:
+        payload = json.loads(body)
+    except ValueError, RecursionError:
+        pass
+    else:
+        redacted = redact(payload)
+        if redacted != payload:
+            body = json.dumps(redacted, ensure_ascii=False)
+    # Also inside a message, or in a body that is not JSON.
+    collapsed = " ".join(redact_text(body).split())
     if len(collapsed) <= ERROR_BODY_MAX_LENGTH:
         return collapsed
     return collapsed[:ERROR_BODY_MAX_LENGTH] + "..."
+
+
+def _api_error(method: str, url: str, status: int, body: str) -> MigoApiError:
+    """Log an error response and return the matching exception."""
+    summary = _summarise_error_body(body)
+    _LOGGER.debug("API error: %s %s returned %d: %s", method, url, status, summary)
+    if _raw_logging_enabled():
+        _RAW_LOGGER.debug("API error body (raw, unredacted): %s", body)
+    return MigoApiError(f"API returned {status}: {summary}")
 
 
 class TransportMixin:
@@ -166,7 +202,9 @@ class TransportMixin:
             _log_payload("API request payload", data)
 
         try:
-            async with session.request(method, url, timeout=self._timeout, **request_kwargs) as response:
+            async with session.request(
+                method, url, timeout=self._timeout, allow_redirects=False, **request_kwargs
+            ) as response:
                 # Log response status
                 _LOGGER.debug("API response: %s status=%d", url, response.status)
 
@@ -176,40 +214,27 @@ class TransportMixin:
                     await self.authenticate()
                     request_kwargs["headers"] = self._build_api_headers(use_json)
 
-                    async with session.request(method, url, timeout=self._timeout, **request_kwargs) as retry_response:
+                    async with session.request(
+                        method, url, timeout=self._timeout, allow_redirects=False, **request_kwargs
+                    ) as retry_response:
                         _LOGGER.debug(
                             "API retry response: %s status=%d",
                             url,
                             retry_response.status,
                         )
-                        if retry_response.status >= 400:
+                        if retry_response.status >= 300:
                             error_text = await retry_response.text()
-                            _LOGGER.debug(
-                                "API error after retry: %s %s returned %d: %s",
-                                method,
-                                url,
-                                retry_response.status,
-                                error_text,
-                            )
-                            raise MigoApiError(
-                                f"API returned {retry_response.status}: {_summarise_error_body(error_text)}"
-                            )
-                        result = _as_json_object(await retry_response.json())
+                            raise _api_error(method, url, retry_response.status, error_text)
+                        result = _as_json_object(await _read_json(retry_response))
                         _log_payload("API response data", result)
                         return result
 
-                if response.status >= 400:
+                # The API never redirects, so a 3xx is an error and is not followed.
+                if response.status >= 300:
                     error_text = await response.text()
-                    _LOGGER.debug(
-                        "API error: %s %s returned %d: %s",
-                        method,
-                        url,
-                        response.status,
-                        error_text,
-                    )
-                    raise MigoApiError(f"API returned {response.status}: {_summarise_error_body(error_text)}")
+                    raise _api_error(method, url, response.status, error_text)
 
-                result = _as_json_object(await response.json())
+                result = _as_json_object(await _read_json(response))
                 _log_payload("API response data", result)
                 return result
 
@@ -222,6 +247,6 @@ class TransportMixin:
                 err.message,
             )
             raise MigoApiError(f"API request failed: {err}") from err
-        except aiohttp.ClientError as err:
+        except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.debug("API connection error: %s %s - %s", method, url, err)
             raise MigoConnectionError(f"Connection error: {err}") from err

@@ -8,13 +8,23 @@ from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
-from homeassistant.core import callback
+from homeassistant.core import SupportsResponse, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.service import async_register_platform_entity_service
+from homeassistant.helpers.typing import ConfigType
 
 from .api import MigoApi, MigoApiError, MigoAuthError
-from .const import CONF_CLIENT_ID, CONF_CLIENT_SECRET, CONF_USER_PREFIX, DEVICE_TYPE_GATEWAY, DOMAIN
+from .const import (
+    CONF_CLIENT_ID,
+    CONF_CLIENT_SECRET,
+    CONF_USER_PREFIX,
+    DEVICE_TYPE_GATEWAY,
+    DOMAIN,
+    FEATURE_WEEKLY_SCHEDULE,
+)
 from .coordinator import MigoDataUpdateCoordinator
 from .helpers import get_devices_by_type
 
@@ -23,14 +33,18 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
+    Platform.CALENDAR,
     Platform.CLIMATE,
     Platform.DATETIME,
     Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
+    Platform.WATER_HEATER,
 ]
 
 
@@ -43,6 +57,21 @@ class MigoData:
 
 
 MigoConfigEntry = ConfigEntry[MigoData]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register actions once, independently of the number of configured accounts."""
+    async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "get_weekly_schedule",
+        entity_domain=Platform.SELECT,
+        schema={},
+        func="async_get_weekly_schedule",
+        required_features=[FEATURE_WEEKLY_SCHEDULE],
+        supports_response=SupportsResponse.ONLY,
+    )
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MigoConfigEntry) -> bool:
@@ -120,10 +149,10 @@ def _register_stale_device_removal(
 
     @callback
     def _remove_stale_devices() -> None:
-        # Three guards against deleting everything on a bad refresh.
-        # _async_update_data clears homes/rooms/devices before repopulating, and
-        # an auth failure part-way through aborts into ConfigEntryAuthFailed
-        # while leaving the entry loaded with empty stores.
+        # Guards against deleting everything on a bad refresh. The coordinator
+        # publishes homes/rooms/devices only once a refresh fully succeeded, so
+        # a failed refresh keeps the previous data; these checks stay as defence
+        # in depth (e.g. a first refresh that failed leaves the stores empty).
         if not coordinator.last_update_success:
             return
         known_ids = set(coordinator.devices) | set(coordinator.homes)
@@ -134,11 +163,7 @@ def _register_stale_device_removal(
         for device in dr.async_entries_for_config_entry(device_registry, entry.entry_id):
             if any(domain == DOMAIN and identifier in known_ids for domain, identifier in device.identifiers):
                 continue
-            _LOGGER.debug(
-                "Removing device %s (%s): no longer reported by the API",
-                device.name,
-                device.identifiers,
-            )
+            _LOGGER.debug("Removing device %s: no longer reported by the API", device.identifiers)
             device_registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
 
     # Run once now: the first refresh happened before this listener existed, so
@@ -166,11 +191,10 @@ async def async_remove_config_entry_device(
     """Allow removing a device that the API no longer reports."""
     coordinator = entry.runtime_data.coordinator
 
-    # Refuse while the caches cannot be trusted. _async_update_data clears
-    # homes/rooms/devices before repopulating them, and an auth failure part-way
-    # through aborts into ConfigEntryAuthFailed while leaving the entry loaded
-    # with empty stores. Without this guard, every device looks unreported during
-    # a password-expiry window and a user could delete a live one.
+    # Refuse while the caches cannot be trusted. The coordinator keeps the
+    # previous data when a refresh fails, but the stores are empty if no refresh
+    # ever succeeded. Without this guard, every device would look unreported
+    # then, and a user could delete a live one.
     if not coordinator.last_update_success or not (coordinator.devices or coordinator.homes):
         return False
 

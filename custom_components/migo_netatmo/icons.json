@@ -1,5 +1,10 @@
 {
   "entity": {
+    "calendar": {
+      "programme": {
+        "default": "mdi:calendar-clock"
+      }
+    },
     "sensor": {
       "wifi_strength": {
         "default": "mdi:wifi"
@@ -9,6 +14,9 @@
       },
       "daily_boiler_runtime": {
         "default": "mdi:fire"
+      },
+      "flow_setpoint": {
+        "default": "mdi:thermometer-water"
       },
       "gateway_firmware": {
         "default": "mdi:chip"
@@ -23,6 +31,12 @@
           "dhw_only": "mdi:water-boiler",
           "frost_guard": "mdi:snowflake"
         }
+      },
+      "heating_type": {
+        "default": "mdi:radiator"
+      },
+      "dhw_storage": {
+        "default": "mdi:water-boiler"
       }
     },
     "binary_sensor": {
@@ -41,7 +55,15 @@
         }
       }
     },
+    "datetime": {
+      "hold_until": {
+        "default": "mdi:timer-edit-outline"
+      }
+    },
     "select": {
+      "heating_algorithm": {
+        "default": "mdi:thermostat-auto"
+      },
       "schedule": {
         "default": "mdi:calendar-clock"
       }
@@ -55,6 +77,9 @@
       },
       "dhw_temperature": {
         "default": "mdi:water-thermometer"
+      },
+      "pid_period": {
+        "default": "mdi:timer-cog-outline"
       },
       "hysteresis": {
         "default": "mdi:thermometer-lines"

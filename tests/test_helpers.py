@@ -382,11 +382,11 @@ class TestGetGatewayMacForHome:
         """The gateway device ID for the given home is returned."""
         coordinator = _make_coordinator(
             devices={
-                "70:ee:50:6b:e3:6a": {"type": "NAVaillant", "home_id": "home_123"},
+                "70:ee:50:00:00:01": {"type": "NAVaillant", "home_id": "home_123"},
                 "other_gw": {"type": "NAVaillant", "home_id": "home_999"},
             }
         )
-        assert get_gateway_mac_for_home(coordinator, "home_123") == "70:ee:50:6b:e3:6a"
+        assert get_gateway_mac_for_home(coordinator, "home_123") == "70:ee:50:00:00:01"
 
     def test_no_match_returns_none(self) -> None:
         """No gateway for the given home returns None."""

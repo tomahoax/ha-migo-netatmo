@@ -64,12 +64,27 @@
           "update_interval": "Update interval (seconds)"
         },
         "data_description": {
-          "update_interval": "How often to poll the API for updates (60-3600 seconds)"
+          "update_interval": "The longest time before a change made in the MiGo app shows in Home Assistant (60-3600 seconds). A lower value makes more requests to MiGo, which limits them."
         }
       }
     }
   },
+  "services": {
+    "get_weekly_schedule": {
+      "name": "Get weekly schedule",
+      "description": "Read the active heating and hot water timetables from the last update."
+    }
+  },
   "exceptions": {
+    "hold_out_of_range": {
+      "message": "Choose a time within the next 12 hours."
+    },
+    "no_manual_hold": {
+      "message": "The room has no manual hold to change. Set a temperature first."
+    },
+    "unsupported_schedule": {
+      "message": "Cannot read the active schedule. Check for a complete fixed timetable with one heating room and at most one hot water module."
+    },
     "auth_failed": {
       "message": "Authentication with the MiGO API failed: {error}"
     },
@@ -84,15 +99,35 @@
     },
     "schedule_not_found": {
       "message": "Schedule {schedule} was not found"
+    },
+    "hot_water_out_of_range": {
+      "message": "The hot water temperature must be between {min} and {max} °C."
     }
   },
   "entity": {
+    "calendar": {
+      "programme": {
+        "name": "Heating programme"
+      }
+    },
     "binary_sensor": {
       "boiler_status": {
         "name": "Boiler status"
       },
       "boiler_error": {
         "name": "Boiler error"
+      },
+      "maintenance": {
+        "name": "Maintenance required"
+      },
+      "water_pressure": {
+        "name": "Water pressure warning"
+      },
+      "boiler_error_internal": {
+        "name": "Internal boiler fault"
+      },
+      "preheating": {
+        "name": "Preheating"
       },
       "reachable": {
         "name": "Device reachable"
@@ -109,7 +144,6 @@
     },
     "climate": {
       "thermostat": {
-        "name": "Thermostat",
         "state_attributes": {
           "preset_mode": {
             "state": {
@@ -124,6 +158,9 @@
       }
     },
     "datetime": {
+      "hold_until": {
+        "name": "Manual hold until"
+      },
       "away_until": {
         "name": "Away until"
       }
@@ -138,6 +175,9 @@
       "temperature_offset": {
         "name": "Temperature offset"
       },
+      "pid_period": {
+        "name": "PID period"
+      },
       "hysteresis": {
         "name": "Hysteresis threshold"
       },
@@ -146,6 +186,13 @@
       }
     },
     "select": {
+      "heating_algorithm": {
+        "name": "Heating algorithm",
+        "state": {
+          "simple_algo": "Simple (hysteresis)",
+          "pid_algo": "Advanced (PID)"
+        }
+      },
       "schedule": {
         "name": "Active schedule"
       }
@@ -156,6 +203,9 @@
       },
       "daily_boiler_runtime": {
         "name": "Daily boiler runtime"
+      },
+      "flow_setpoint": {
+        "name": "Requested flow temperature"
       },
       "energy_elec_heating": {
         "name": "Electricity for heating"
@@ -197,6 +247,20 @@
       },
       "wifi_strength": {
         "name": "WiFi signal"
+      },
+      "heating_type": {
+        "name": "Heating system",
+        "state": {
+          "radiator": "Radiators",
+          "subfloor": "Underfloor heating"
+        }
+      },
+      "dhw_storage": {
+        "name": "Hot water system",
+        "state": {
+          "instantaneous": "Instantaneous",
+          "water_tank": "Storage tank"
+        }
       }
     },
     "switch": {
@@ -211,6 +275,15 @@
       },
       "dhw_always_on": {
         "name": "DHW always on"
+      }
+    },
+    "water_heater": {
+      "hot_water": {
+        "name": "Hot water",
+        "state": {
+          "eco": "Follows the schedule",
+          "performance": "Always on"
+        }
       }
     }
   }

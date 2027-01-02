@@ -177,7 +177,9 @@ class MigoConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=self.add_suggested_values_to_schema(STEP_USER_DATA_SCHEMA, user_input),
+            data_schema=self.add_suggested_values_to_schema(
+                STEP_USER_DATA_SCHEMA, _non_secret_suggestions(user_input or {})
+            ),
             errors=errors,
         )
 
@@ -218,7 +220,10 @@ class MigoConfigFlow(ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(user_input[CONF_USERNAME].lower())
             self._abort_if_unique_id_mismatch()
 
-            errors = await self._async_validate_input(user_input)
+            # Validate what will be stored (as reauth does): a custom client
+            # secret is deliberately not pre-filled, so it is absent from
+            # user_input but still kept in the entry by data_updates.
+            errors = await self._async_validate_input({**reconfigure_entry.data, **user_input})
             if not errors:
                 return self.async_update_reload_and_abort(reconfigure_entry, data_updates=user_input)
 

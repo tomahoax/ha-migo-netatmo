@@ -16,6 +16,7 @@ from custom_components.migo_netatmo.const import (
     API_SETCONFIGS_URL,
     API_SETHEATINGSYSTEM_URL,
     API_SETHOMEDATA_URL,
+    API_SETROOMMEASUREOFFSET_URL,
     API_SETSTATE_URL,
     API_SWITCHHOMESCHEDULE_URL,
     GRANT_TYPE_REFRESH,
@@ -85,6 +86,94 @@ class TestMigoApiAuthentication:
         with pytest.raises(MigoAuthError):
             await api.authenticate()
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("status", [401, 403])
+    async def test_authenticate_rejected_status_is_auth_error(self, status: int) -> None:
+        """401/403 are credentials rejections."""
+        session = _create_mock_session(_create_mock_response(status=status))
+        api = MigoApi(username="test@example.com", password="pw", session=session)
+        with pytest.raises(MigoAuthError):
+            await api.authenticate()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("status", [500, 502, 503, 429])
+    async def test_authenticate_outage_is_connection_error(self, status: int) -> None:
+        """A server outage or rate limit must not look like bad credentials."""
+        session = _create_mock_session(_create_mock_response(status=status))
+        api = MigoApi(username="test@example.com", password="pw", session=session)
+        with pytest.raises(MigoConnectionError) as exc_info:
+            await api.authenticate()
+        assert not isinstance(exc_info.value, MigoAuthError)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("body", [None, ["unexpected"]])
+    async def test_authenticate_400_with_odd_body_is_auth_error(self, body) -> None:
+        """A 400 whose body is not a JSON object still yields MigoAuthError."""
+        session = _create_mock_session(_create_mock_response(status=400, json_data=body))
+        api = MigoApi(username="test@example.com", password="pw", session=session)
+        with pytest.raises(MigoAuthError):
+            await api.authenticate()
+
+    @pytest.mark.asyncio
+    async def test_authenticate_400_with_invalid_json_is_auth_error(self) -> None:
+        """A 400 with a non-JSON body still yields MigoAuthError."""
+        response = _create_mock_response(status=400)
+        response.json = AsyncMock(side_effect=ValueError("not json"))
+        api = MigoApi(username="test@example.com", password="pw", session=_create_mock_session(response))
+        with pytest.raises(MigoAuthError):
+            await api.authenticate()
+
+    @pytest.mark.asyncio
+    async def test_authenticate_400_with_non_json_content_type_is_auth_error(self) -> None:
+        """A 400 served with a non-JSON Content-Type still yields MigoAuthError."""
+        response = _create_mock_response(status=400)
+        response.json = AsyncMock(side_effect=aiohttp.ContentTypeError(MagicMock(), ()))
+        api = MigoApi(username="test@example.com", password="pw", session=_create_mock_session(response))
+        with pytest.raises(MigoAuthError):
+            await api.authenticate()
+
+    @pytest.mark.asyncio
+    async def test_authenticate_non_json_content_type_is_api_error(self) -> None:
+        """A 200 served with a non-JSON Content-Type is a MigoApiError."""
+        response = _create_mock_response(status=200)
+        response.json = AsyncMock(side_effect=aiohttp.ContentTypeError(MagicMock(), ()))
+        api = MigoApi(username="test@example.com", password="pw", session=_create_mock_session(response))
+        with pytest.raises(MigoApiError):
+            await api.authenticate()
+
+    @pytest.mark.asyncio
+    async def test_authenticate_timeout_is_connection_error(self) -> None:
+        """A timeout during authentication is a connection error."""
+        session = MagicMock()
+        session.closed = False
+        session.post.side_effect = TimeoutError()
+        api = MigoApi(username="test@example.com", password="pw", session=session)
+        with pytest.raises(MigoConnectionError):
+            await api.authenticate()
+
+    @pytest.mark.asyncio
+    async def test_authenticate_invalid_json_is_api_error(self) -> None:
+        """A 200 with a non-JSON body is a MigoApiError."""
+        response = _create_mock_response(status=200)
+        response.json = AsyncMock(side_effect=ValueError("not json"))
+        api = MigoApi(username="test@example.com", password="pw", session=_create_mock_session(response))
+        with pytest.raises(MigoApiError):
+            await api.authenticate()
+
+    @pytest.mark.asyncio
+    async def test_refresh_timeout_falls_back_to_authenticate(self, token_response) -> None:
+        """A timeout during refresh triggers a full re-authentication."""
+        session = MagicMock()
+        session.closed = False
+        session.post.side_effect = [
+            TimeoutError(),
+            _response_as_context_manager(_create_mock_response(status=200, json_data=token_response)),
+        ]
+        api = MigoApi(username="test@example.com", password="pw", session=session)
+        api._refresh_token = "existing_refresh_token"
+        assert await api.refresh_access_token() is True
+        assert session.post.call_count == 2
+
 
 class TestMigoApiTokenRefresh:
     """Tests for refresh_access_token and _ensure_token_valid."""
@@ -141,6 +230,23 @@ class TestMigoApiTokenRefresh:
         assert result is True
         assert mock_session.post.call_count == 2
         assert api._access_token == "test_access_token"
+
+    @pytest.mark.asyncio
+    async def test_refresh_invalid_json_falls_back_to_authenticate(self, token_response) -> None:
+        """A 200 page that is not JSON triggers a full re-authentication."""
+        page = _create_mock_response(status=200)
+        page.json = AsyncMock(side_effect=ValueError("not JSON"))
+        mock_session = MagicMock()
+        mock_session.closed = False
+        mock_session.post.side_effect = [
+            _response_as_context_manager(page),
+            _response_as_context_manager(_create_mock_response(status=200, json_data=token_response)),
+        ]
+        api = self._make_api(mock_session)
+        api._refresh_token = "existing_refresh_token"
+
+        assert await api.refresh_access_token() is True
+        assert mock_session.post.call_count == 2
 
     @pytest.mark.asyncio
     async def test_refresh_connection_error_falls_back_to_authenticate(self, token_response) -> None:
@@ -222,6 +328,25 @@ class TestMigoApiRequest:
         api._access_token = "current_token"
         api._token_expiry = datetime.now(UTC) + timedelta(hours=1)
         return api
+
+    @pytest.mark.asyncio
+    async def test_api_request_timeout_is_connection_error(self) -> None:
+        """A request timeout surfaces as MigoConnectionError."""
+        session = MagicMock()
+        session.closed = False
+        session.request.side_effect = TimeoutError()
+        api = self._make_authenticated_api(session)
+        with pytest.raises(MigoConnectionError):
+            await api._api_request("https://example.test/api")
+
+    @pytest.mark.asyncio
+    async def test_api_request_invalid_json_is_api_error(self) -> None:
+        """A non-JSON 200 body surfaces as MigoApiError."""
+        response = _create_mock_response(status=200)
+        response.json = AsyncMock(side_effect=ValueError("not json"))
+        api = self._make_authenticated_api(_create_mock_session(response))
+        with pytest.raises(MigoApiError):
+            await api._api_request("https://example.test/api")
 
     @pytest.mark.asyncio
     async def test_api_request_401_reauthenticates_and_retries(self, token_response) -> None:
@@ -500,6 +625,14 @@ class TestMigoApiControlMethods:
         return api
 
     @pytest.mark.asyncio
+    async def test_detailed_home_configuration(self):
+        """Use the ordinary homesdata poll to request advanced gateway values."""
+        api = self._make_api()
+        await api.get_homes_data()
+        api._api_request.assert_awaited_once()
+        assert api._api_request.await_args.args[1]["detailed_config"] is True
+
+    @pytest.mark.asyncio
     async def test_set_dhw_enabled(self) -> None:
         """set_dhw_enabled nests the module under home.modules."""
         api = self._make_api()
@@ -546,10 +679,10 @@ class TestMigoApiControlMethods:
         """set_heating_type posts device_id and heating_type."""
         api = self._make_api()
 
-        await api.set_heating_type(device_id="gateway_001", heating_type="floor_heating")
+        await api.set_heating_type(device_id="gateway_001", heating_type="subfloor")
 
         api._api_request.assert_awaited_once_with(
-            API_SETHEATINGSYSTEM_URL, {"device_id": "gateway_001", "heating_type": "floor_heating"}
+            API_SETHEATINGSYSTEM_URL, {"device_id": "gateway_001", "heating_type": "subfloor"}
         )
 
     @pytest.mark.asyncio
@@ -587,15 +720,21 @@ class TestMigoApiControlMethods:
 
     @pytest.mark.asyncio
     async def test_set_temperature_offset(self) -> None:
-        """set_temperature_offset sends home_id at root and nests the offset under home.rooms."""
+        """The offset goes to the room calibration endpoint, as a flat payload (issue #34)."""
         api = self._make_api()
 
         await api.set_temperature_offset(home_id="home_123", room_id="room_456", offset=-1.5)
 
-        url, data = api._api_request.call_args.args
-        assert url == API_SETCONFIGS_URL
-        assert data["home_id"] == "home_123"
-        assert data["home"]["rooms"][0] == {"id": "room_456", "therm_setpoint_offset": -1.5}
+        api._api_request.assert_awaited_once_with(
+            API_SETROOMMEASUREOFFSET_URL,
+            {
+                "home_id": "home_123",
+                "room_id": "room_456",
+                "device_type": "NAVaillant",
+                "data_type": "temperature",
+                "offset": -1.5,
+            },
+        )
 
     @pytest.mark.asyncio
     async def test_set_manual_setpoint_duration(self) -> None:
@@ -623,6 +762,25 @@ class TestMigoApiControlMethods:
                 "algo_params": {"high_deadband": 3},
             },
         )
+
+    @pytest.mark.parametrize("algorithm", ["simple_algo", "pid_algo"])
+    async def test_set_heating_algorithm_keeps_threshold(self, algorithm) -> None:
+        """The algorithm is sent alone, so the stored threshold is untouched."""
+        api = self._make_api()
+
+        await api.set_heating_algorithm(device_id="gateway_001", algorithm=algorithm)
+
+        api._api_request.assert_awaited_once_with(
+            API_CHANGEHEATINGALGO_URL, {"device_id": "gateway_001", "algo_type": algorithm}
+        )
+
+    async def test_homesdata_requests_detailed_config(self) -> None:
+        """homesdata only reports the heating algorithm with detailed_config."""
+        api = self._make_api()
+
+        await api.get_homes_data()
+
+        assert api._api_request.await_args.args[1]["detailed_config"] is True
 
 
 class TestMigoApiSession:

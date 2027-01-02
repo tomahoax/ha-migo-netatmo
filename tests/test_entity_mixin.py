@@ -8,6 +8,7 @@ so the UI lagged one poll cycle behind in both cases.
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -23,6 +24,7 @@ class _FakeEntity(MigoApiControlMixin):
     def __init__(self, coordinator):
         """Wire up the coordinator and a trackable async_write_ha_state."""
         self.coordinator = coordinator
+        self._api = MagicMock()
         self.async_write_ha_state = MagicMock()
 
 
@@ -277,3 +279,26 @@ class TestCallApiOptimistically:
 
         assert exc_info.value.translation_key == "api_error"
         coordinator.async_request_refresh.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_cancelled_call_rolls_back(self, coordinator):
+        """A script cancelled during the call does not leave its value on screen."""
+        entity = _FakeEntity(coordinator)
+
+        with pytest.raises(asyncio.CancelledError):
+            await entity._call_api_optimistically(
+                AsyncMock(side_effect=asyncio.CancelledError), cache_key="key", optimistic_value=1
+            )
+
+        assert coordinator.get_cached_value("key") is None
+
+    @pytest.mark.asyncio
+    async def test_cancelled_refresh_still_clears_cache(self, coordinator):
+        """A script cancelled after the write leaves the API data in charge."""
+        coordinator.async_request_refresh.side_effect = asyncio.CancelledError
+        entity = _FakeEntity(coordinator)
+
+        with pytest.raises(asyncio.CancelledError):
+            await entity._call_api_optimistically(AsyncMock(), cache_key="key", optimistic_value=1)
+
+        assert coordinator.get_cached_value("key") is None

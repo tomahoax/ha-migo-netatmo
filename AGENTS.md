@@ -38,9 +38,10 @@ This is a Home Assistant custom integration for MiGO thermostats (Saunier Duval/
   energy, boiler runtime, derived boiler mode sensors
 - `binary_sensor.py` - Boiler status, errors, reachability, Away mode, scheduled DHW sensors
 - `switch.py` - Domestic Hot Water (DHW) boost, heating anticipation, Away mode, DHW always-on
+- `water_heater.py` - Hot water target temperature and mode (schedule or always on)
 - `select.py` - Schedule selection
 - `number.py` - DHW temperature, manual setpoint duration, temperature offset, hysteresis, heating curve
-- `datetime.py` - Away return date/time
+- `datetime.py` - Away return date/time, end of a manual hold
 
 No `button.py`: there is no dedicated button entity anymore (the last one, Reset
 heating curve, was removed as redundant with editing the Heating Curve number

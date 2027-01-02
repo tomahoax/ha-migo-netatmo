@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DEVICE_TYPE_GATEWAY, DEVICE_TYPE_THERMOSTAT
-from .entity import MigoGatewayEntity, MigoThermostatEntity
+from .entity import MigoGatewayEntity, MigoRoomEntity, MigoThermostatEntity
 from .entity_descriptions import MigoEntityDescriptionMixin
 from .entity_mixin import _MigoDescriptionEntityMixin
 from .entity_setup import register_dynamic_entities
@@ -48,10 +48,45 @@ class MigoBinarySensorEntityDescription(MigoEntityDescriptionMixin, BinarySensor
     ignores_reachability: bool = False
 
 
-# This integration exposes no room-level binary sensors: every boolean the API
-# reports (boiler status, eBus/boiler errors, reachability) belongs to a gateway
-# or a thermostat module, not to a room. Add a ROOM_BINARY_SENSORS tuple, a room
-# entity class and a register_dynamic_entities() call together if that changes.
+# Room binary sensor configurations
+ROOM_BINARY_SENSORS: tuple[MigoBinarySensorEntityDescription, ...] = (
+    MigoBinarySensorEntityDescription(
+        key="preheating",
+        data_key="anticipating",
+        unique_id_key="preheating",
+        translation_key="preheating",
+        device_class=BinarySensorDeviceClass.RUNNING,
+    ),
+)
+
+
+def _boiler_warning(code: str) -> MigoBinarySensorEntityDescription:
+    """Describe a sensor for one code of the gateway's `boiler_error` list."""
+
+    def is_reported(errors: object) -> bool | None:
+        return code in errors if isinstance(errors, list) else None
+
+    return MigoBinarySensorEntityDescription(
+        key=code,
+        data_key="boiler_error",
+        unique_id_key=code,
+        translation_key=code,
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=is_reported,
+    )
+
+
+# The gateway and the thermostat each report their own connection
+REACHABLE = MigoBinarySensorEntityDescription(
+    key="reachable",
+    data_key="reachable",
+    unique_id_key="reachable",
+    translation_key="reachable",
+    device_class=BinarySensorDeviceClass.CONNECTIVITY,
+    entity_category=EntityCategory.DIAGNOSTIC,
+    ignores_reachability=True,
+)
 
 # Gateway binary sensor configurations
 GATEWAY_BINARY_SENSORS: tuple[MigoBinarySensorEntityDescription, ...] = (
@@ -72,6 +107,10 @@ GATEWAY_BINARY_SENSORS: tuple[MigoBinarySensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda v: bool(v) if v is not None else None,
     ),
+    _boiler_warning("maintenance"),
+    _boiler_warning("water_pressure"),
+    _boiler_warning("boiler_error_internal"),
+    REACHABLE,
 )
 
 # Thermostat binary sensor configurations
@@ -83,15 +122,7 @@ THERMOSTAT_BINARY_SENSORS: tuple[MigoBinarySensorEntityDescription, ...] = (
         translation_key="boiler_status",
         device_class=BinarySensorDeviceClass.RUNNING,
     ),
-    MigoBinarySensorEntityDescription(
-        key="reachable",
-        data_key="reachable",
-        unique_id_key="reachable",
-        translation_key="reachable",
-        device_class=BinarySensorDeviceClass.CONNECTIVITY,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        ignores_reachability=True,
-    ),
+    REACHABLE,
 )
 
 
@@ -125,6 +156,17 @@ async def async_setup_entry(
         ],
     )
 
+    register_dynamic_entities(
+        entry,
+        coordinator,
+        async_add_entities,
+        get_current_ids=lambda: coordinator.rooms,
+        create_entities=lambda room_id: [
+            MigoRoomBinarySensor(coordinator=coordinator, room_id=room_id, description=description)
+            for description in ROOM_BINARY_SENSORS
+        ],
+    )
+
     # Away mode and DHW schedule binary sensors, one per gateway
     register_dynamic_entities(
         entry,
@@ -136,6 +178,30 @@ async def async_setup_entry(
             MigoDHWScheduleBinarySensor(coordinator=coordinator, device_id=device_id),
         ],
     )
+
+
+class MigoRoomBinarySensor(MigoRoomEntity, BinarySensorEntity):
+    """MiGO room binary sensor entity."""
+
+    entity_description: MigoBinarySensorEntityDescription
+
+    def __init__(
+        self,
+        coordinator: MigoDataUpdateCoordinator,
+        room_id: str,
+        description: MigoBinarySensorEntityDescription,
+    ) -> None:
+        """Initialize the room binary sensor."""
+        super().__init__(coordinator, room_id)
+        self.entity_description = description
+        self._attr_unique_id = generate_unique_id(description.unique_id_key, room_id)
+
+    @property
+    @override
+    def is_on(self) -> bool | None:
+        """Return True if the sensor is on."""
+        value = self._room_data.get(self.entity_description.data_key)
+        return None if value is None else bool(value)
 
 
 class _MigoDeviceBinarySensorMixin(_MigoDescriptionEntityMixin, BinarySensorEntity):
@@ -204,6 +270,8 @@ class MigoAwayModeBinarySensor(MigoGatewayEntity, BinarySensorEntity):
 
     _attr_translation_key = "away_mode"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # Same state as the switch, so new installs get it disabled.
+    _attr_entity_registry_enabled_default = False
     # No _attr_icon here deliberately: a static icon set in code always wins
     # over icons.json's per-state "state" mapping - this gets a distinct
     # icon for on (away) vs off (home) from icons.json instead.

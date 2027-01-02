@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # `ignore: brands` must be REMOVED before submitting to the HACS default
       # store: inclusion requires this action to pass "without any errors or
@@ -57,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Hassfest validation
         uses: home-assistant/actions/hassfest@master
@@ -67,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -90,12 +90,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # uv rather than pip so the job resolves from uv.lock, exactly like the
       # pre-commit hook, instead of doing a fresh resolve on every run.
       - name: Set up uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78  # v7.6.0
         with:
           python-version: ${{ env.DEFAULT_PYTHON }}
           # Without a suffix this job's cache key is identical to the test
@@ -128,10 +128,10 @@ jobs:
             ha: "2026.9"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78  # v7.6.0
         with:
           python-version: ${{ matrix.python-version }}
           # Both matrix legs otherwise resolve to the same cache key (same
@@ -157,6 +157,17 @@ jobs:
         # rather than assumed - re-check this note at the next floor bump.
         run: uv pip install "pytest-homeassistant-custom-component==0.13.365"
 
+      - name: Move to the newest Home Assistant the test harness supports
+        if: matrix.ha == 'latest'
+        # uv.lock follows the minimum version, so without this step both legs
+        # would test the same one. Home Assistant pins its Bluetooth libraries
+        # only in its constraints file, and the harness breaks with newer ones.
+        run: |
+          uv pip install --upgrade pytest-homeassistant-custom-component
+          CONSTRAINTS=$(uv run --no-sync python -c "import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).with_name('package_constraints.txt'))")
+          uv pip install "$(grep '^habluetooth==' "$CONSTRAINTS")"
+          uv run --no-sync python -c "import homeassistant.const as c; print('Home Assistant', c.__version__)"
+
       - name: Run tests with pytest
         run: |
           uv run --no-sync pytest tests/ \
@@ -167,7 +178,7 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: matrix.ha == 'latest'
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32  # v7.2.0
         with:
           files: ./coverage.xml
           fail_ci_if_error: false

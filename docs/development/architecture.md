@@ -108,7 +108,7 @@ class MigoApiControlMixin:
 
 1. Coordinator timer triggers (every 5 minutes)
 2. API client fetches home status
-3. API client fetches consumption data via `/api/getmeasure`
+3. API client fetches consumption data via `/api/getmeasure`, every 30 minutes
    - Uses gateway `device_id` and thermostat `module_id`
    - Gateway/thermostat pairing is discovered automatically
 4. Coordinator normalizes data into dicts
@@ -183,7 +183,7 @@ All magic values are centralized in `const.py`:
 
 - Network errors: Logged, entities go unavailable
 - Auth errors: Trigger reauth flow
-- Rate limits: Handled with backoff
+- Rate limits (HTTP 429): Same as any API error, tried again at the next refresh
 
 ### Entity Errors
 

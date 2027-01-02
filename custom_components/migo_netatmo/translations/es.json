@@ -64,12 +64,27 @@
           "update_interval": "Intervalo de actualización (segundos)"
         },
         "data_description": {
-          "update_interval": "Frecuencia de sondeo de la API (60-3600 segundos)"
+          "update_interval": "Tiempo máximo antes de que un cambio hecho en la aplicación MiGo aparezca en Home Assistant (60-3600 segundos). Un valor más bajo hace más solicitudes a MiGo, que las limita."
         }
       }
     }
   },
+  "services": {
+    "get_weekly_schedule": {
+      "name": "Obtener la programación semanal",
+      "description": "Consulta los horarios de calefacción y agua caliente de la última actualización."
+    }
+  },
   "exceptions": {
+    "hold_out_of_range": {
+      "message": "Elige una hora dentro de las próximas 12 horas."
+    },
+    "no_manual_hold": {
+      "message": "La habitación no está en modo manual. Ajusta primero una temperatura."
+    },
+    "unsupported_schedule": {
+      "message": "No se puede leer la programación activa. Comprueba que los horarios sean fijos y estén completos, con una sola habitación y como máximo un módulo de agua caliente."
+    },
     "auth_failed": {
       "message": "Error de autenticación con la API de MiGO: {error}"
     },
@@ -84,15 +99,35 @@
     },
     "schedule_not_found": {
       "message": "No se encontró el horario {schedule}"
+    },
+    "hot_water_out_of_range": {
+      "message": "La temperatura del agua caliente debe estar entre {min} y {max} °C."
     }
   },
   "entity": {
+    "calendar": {
+      "programme": {
+        "name": "Programa de calefacción"
+      }
+    },
     "binary_sensor": {
       "boiler_status": {
         "name": "Estado caldera"
       },
       "boiler_error": {
         "name": "Error caldera"
+      },
+      "maintenance": {
+        "name": "Mantenimiento necesario"
+      },
+      "water_pressure": {
+        "name": "Aviso de presión de agua"
+      },
+      "boiler_error_internal": {
+        "name": "Fallo interno de la caldera"
+      },
+      "preheating": {
+        "name": "Precalentamiento"
       },
       "reachable": {
         "name": "Dispositivo accesible"
@@ -109,7 +144,6 @@
     },
     "climate": {
       "thermostat": {
-        "name": "Termostato",
         "state_attributes": {
           "preset_mode": {
             "state": {
@@ -124,6 +158,9 @@
       }
     },
     "datetime": {
+      "hold_until": {
+        "name": "Modo manual hasta"
+      },
       "away_until": {
         "name": "Ausente hasta"
       }
@@ -138,6 +175,9 @@
       "temperature_offset": {
         "name": "Offset temperatura"
       },
+      "pid_period": {
+        "name": "Periodo PID"
+      },
       "hysteresis": {
         "name": "Umbral de histéresis"
       },
@@ -146,6 +186,13 @@
       }
     },
     "select": {
+      "heating_algorithm": {
+        "name": "Algoritmo de calefacción",
+        "state": {
+          "simple_algo": "Simple (histéresis)",
+          "pid_algo": "Avanzado (PID)"
+        }
+      },
       "schedule": {
         "name": "Programa activo"
       }
@@ -156,6 +203,9 @@
       },
       "daily_boiler_runtime": {
         "name": "Tiempo de funcionamiento diario de la caldera"
+      },
+      "flow_setpoint": {
+        "name": "Temperatura de impulsión solicitada"
       },
       "energy_elec_heating": {
         "name": "Electricidad para calefacción"
@@ -197,6 +247,20 @@
       },
       "wifi_strength": {
         "name": "Señal WiFi"
+      },
+      "heating_type": {
+        "name": "Sistema de calefacción",
+        "state": {
+          "radiator": "Radiadores",
+          "subfloor": "Suelo radiante"
+        }
+      },
+      "dhw_storage": {
+        "name": "Sistema de agua caliente",
+        "state": {
+          "instantaneous": "Instantáneo",
+          "water_tank": "Acumulador"
+        }
       }
     },
     "switch": {
@@ -211,6 +275,15 @@
       },
       "dhw_always_on": {
         "name": "ACS siempre activada"
+      }
+    },
+    "water_heater": {
+      "hot_water": {
+        "name": "Agua caliente",
+        "state": {
+          "eco": "Según el programa",
+          "performance": "Siempre activada"
+        }
       }
     }
   }

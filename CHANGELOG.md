@@ -7,6 +7,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-02
+
+Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this release.
+
+### Added
+- Heating algorithm select, hysteresis or advanced. It appears when the gateway reports its algorithm. The hysteresis threshold is unavailable while the advanced algorithm is selected (issue #44, #54).
+- The read-only `migo_netatmo.get_weekly_schedule` action returns the active heating and hot water timetables of a home, as of the last update, for dashboards and automations (#51).
+- Binary sensors for the three boiler warnings the MiGo app tells apart: maintenance required, water pressure warning and internal boiler fault. The codes come from the MiGo app, and no real warning has been observed yet. The existing Boiler error sensor still covers any code (issue #50, #55).
+- Heating programme calendar (read-only): the active weekly heating schedule, with the profile name and temperature of each time slot (#56).
+- Manual hold until: shows when a manual temperature ends and lets you move that time, without changing the temperature or the default duration (#57).
+- Preheating sensor: on while the thermostat heats early for the next scheduled temperature (#57).
+- Read-only heating system (radiators or underfloor) and hot water system (instantaneous or storage tank) sensors. Both are disabled by default (#58).
+- Requested flow temperature sensor: the water temperature the thermostat asks the boiler for, 0 °C when it asks for no heating. It is disabled by default, and its extra request is only made while it is enabled (#59).
+- PID period number (2 to 7 minutes), as in the MiGo app. It appears when the gateway reports its period, and is available while the advanced algorithm is selected (#60).
+- Hot water entity (water heater): target temperature, and a mode that follows the schedule (`eco`) or keeps hot water always on (`performance`).
+- Device reachable sensor for the gateway, like the one the thermostat has (#61).
+
+### Changed
+- Energy and boiler runtime are read every 30 minutes instead of at each refresh, because they are daily totals. This makes about 20% fewer requests, so a shorter update interval costs less. The options screen and the README now explain how long a change made in the MiGo app takes to show.
+- **Turning the thermostat on resumes its schedule.** Before, `climate.turn_on` started a manual hold at the temperature shown, which is 7 °C while the thermostat is off. An automation that relies on a manual hold should set the HVAC mode to `heat`. If the thermostat is already on, nothing changes, so Away or a manual hold goes on.
+- Heating anticipation and DHW always on are now in the Configuration card, like the other settings. Home Assistant does not offer configuration entities to voice assistants by default.
+- The thermostat entity is now named after its device, without a second "Thermostat". Entity IDs do not change on an existing install. On a new one it is `climate.<home>_thermostat`.
+- On new installs, DHW temperature, DHW always on and the Away mode binary sensor are disabled by default, because another entity has the same value. Existing installs keep them.
+
+### Fixed
+- The room temperature offset now syncs with the MiGo app in both directions, in steps of 0.1 °C (issues #34 and #47, #53).
+- The Heating Curve and Hysteresis numbers now follow changes made in the MiGo app, separately for each gateway (issue #47, #52). If a gateway does not report them, the last known value is restored after a restart, and the state is `unknown` when there is none. They no longer show made-up defaults (#43).
+- A Netatmo outage (HTTP 5xx or 429 on sign-in) no longer starts a re-authentication flow: the integration retries later instead. Only a rejection of the credentials (HTTP 400, 401 or 403) asks for a new password (#40).
+- A request timeout during sign-in or a refresh is now handled as a connection error, and a response that is not valid JSON no longer escapes as an unhandled error (#40).
+- Reconfiguring the account now checks the new password against the custom client ID and secret you saved, instead of the default ones (#42).
+- A failed refresh no longer leaves entities with partial or empty data: the previous data is kept until a refresh fully succeeds (#41). This includes a lost connection or a Netatmo error after the first request.
+- Entities whose room, device or home is no longer reported by the MiGO account now show as unavailable instead of keeping their last state (#41).
+- Climate: use Home Assistant's `native_*` temperature API (`native_temperature_unit`, `native_current_temperature`, `native_target_temperature`), fixing the deprecation warnings raised since Home Assistant 2026.11 (removal in 2027.11). Still compatible with 2026.9.2 (issue #45, #39).
+- Device info no longer uses the dict-style access deprecated in Home Assistant 2026.12 (stops working in 2027.12) (issue #48, #49).
+- Setting a target temperature from the climate card now also switches the boiler back to heating, as the Heat and Boost modes already did. Before, a temperature set right after Hot water only left the boiler unable to heat (#43). If the temperature cannot be set, or the automation that sets it is interrupted, a home in Hot water only goes back to that mode. The same applies to Heat and Boost.
+- Selecting Heat while the thermostat is off holds the temperature the schedule sets for that moment, instead of 7 °C.
+- The DHW temperature, temperature offset, hysteresis threshold and manual setpoint duration now have a device class, so Home Assistant can convert them to the units you use.
+- In an account with several homes, a home whose status MiGo refuses no longer makes the entities of the other homes unavailable.
+- Setting a temperature while Hot water only is active no longer shows Heat with the boiler unable to heat when MiGo's answer is lost.
+- When a manual hold, a Boost or Away ends, its end time is emptied at that moment and the thermostat shows its new mode about 30 seconds later, instead of at the next refresh.
+
+### Security
+- Sign-in no longer follows redirects. Before, a faulty or compromised Netatmo server could have sent your MiGO password on to another address. This has never been observed.
+- Error messages from the API are redacted before they are logged or shown, and debug logs no longer contain schedule or device names.
+- When adding the account fails, the form no longer sends your password back to the browser.
+- Diagnostics downloads replace the IDs of your home and devices, including MAC addresses, with aliases such as `gateway_1`.
+
+### Documentation
+- The README explains how to build a weekly programme with Velair or Versatile Thermostat.
+- The README lists the boilers tested by the community.
+- The API reference describes how the MiGo app saves schedule edits (issue #38).
+
 ## [1.0.0] - 2026-10-05
 
 First stable release since 0.40.2. It gathers everything published in the betas, whose sections below list each change in detail. This summary is for people updating from 0.40.2.

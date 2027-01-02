@@ -64,12 +64,27 @@
           "update_interval": "Intervalle de mise à jour (secondes)"
         },
         "data_description": {
-          "update_interval": "Fréquence d'interrogation de l'API (60-3600 secondes)"
+          "update_interval": "Délai maximum avant qu'un changement fait dans l'application MiGo apparaisse dans Home Assistant (60-3600 secondes). Une valeur plus basse fait plus de requêtes à MiGo, qui les limite."
         }
       }
     }
   },
+  "services": {
+    "get_weekly_schedule": {
+      "name": "Lire le planning hebdomadaire",
+      "description": "Consulter les horaires de chauffage et d’eau chaude de la dernière mise à jour."
+    }
+  },
   "exceptions": {
+    "hold_out_of_range": {
+      "message": "Choisissez une heure dans les 12 prochaines heures."
+    },
+    "no_manual_hold": {
+      "message": "La pièce n’est pas en mode manuel. Réglez d’abord une température."
+    },
+    "unsupported_schedule": {
+      "message": "Impossible de lire le planning actif. Vérifiez que les horaires sont fixes et complets, avec une seule pièce chauffée et au plus un module d’eau chaude."
+    },
     "auth_failed": {
       "message": "Échec de l'authentification auprès de l'API MiGO : {error}"
     },
@@ -84,15 +99,35 @@
     },
     "schedule_not_found": {
       "message": "Le planning {schedule} est introuvable"
+    },
+    "hot_water_out_of_range": {
+      "message": "La température de l'eau chaude doit être comprise entre {min} et {max} °C."
     }
   },
   "entity": {
+    "calendar": {
+      "programme": {
+        "name": "Programme de chauffage"
+      }
+    },
     "binary_sensor": {
       "boiler_status": {
         "name": "État chaudière"
       },
       "boiler_error": {
         "name": "Erreur chaudière"
+      },
+      "maintenance": {
+        "name": "Entretien nécessaire"
+      },
+      "water_pressure": {
+        "name": "Alerte de pression d'eau"
+      },
+      "boiler_error_internal": {
+        "name": "Défaut interne de la chaudière"
+      },
+      "preheating": {
+        "name": "Préchauffage"
       },
       "reachable": {
         "name": "Appareil joignable"
@@ -109,7 +144,6 @@
     },
     "climate": {
       "thermostat": {
-        "name": "Thermostat",
         "state_attributes": {
           "preset_mode": {
             "state": {
@@ -124,6 +158,9 @@
       }
     },
     "datetime": {
+      "hold_until": {
+        "name": "Mode manuel jusqu’à"
+      },
       "away_until": {
         "name": "Mode absent jusqu'à"
       }
@@ -138,6 +175,9 @@
       "temperature_offset": {
         "name": "Décalage température"
       },
+      "pid_period": {
+        "name": "Période PID"
+      },
       "hysteresis": {
         "name": "Seuil d'hystérésis"
       },
@@ -146,6 +186,13 @@
       }
     },
     "select": {
+      "heating_algorithm": {
+        "name": "Algorithme de chauffage",
+        "state": {
+          "simple_algo": "Simple (hystérésis)",
+          "pid_algo": "Avancé (PID)"
+        }
+      },
       "schedule": {
         "name": "Programme actif"
       }
@@ -156,6 +203,9 @@
       },
       "daily_boiler_runtime": {
         "name": "Temps de fonctionnement chaudière"
+      },
+      "flow_setpoint": {
+        "name": "Température de départ demandée"
       },
       "energy_elec_heating": {
         "name": "Électricité pour le chauffage"
@@ -197,6 +247,20 @@
       },
       "wifi_strength": {
         "name": "Signal WiFi"
+      },
+      "heating_type": {
+        "name": "Système de chauffage",
+        "state": {
+          "radiator": "Radiateurs",
+          "subfloor": "Plancher chauffant"
+        }
+      },
+      "dhw_storage": {
+        "name": "Système d’eau chaude",
+        "state": {
+          "instantaneous": "Instantané",
+          "water_tank": "Ballon"
+        }
       }
     },
     "switch": {
@@ -211,6 +275,15 @@
       },
       "dhw_always_on": {
         "name": "Eau chaude sanitaire toujours activée"
+      }
+    },
+    "water_heater": {
+      "hot_water": {
+        "name": "Eau chaude",
+        "state": {
+          "eco": "Selon le planning",
+          "performance": "Toujours activée"
+        }
       }
     }
   }

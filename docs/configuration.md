@@ -85,4 +85,4 @@ This will log all API calls and entity updates, useful for troubleshooting.
 
 ## Data Refresh
 
-The integration polls the API every 5 minutes by default. Between polls, use Home Assistant's built-in **Update** action (`homeassistant.update_entity`, also available from any migo_netatmo entity's more-info dialog) to force an immediate refresh - there is no dedicated refresh button entity, since every entity shares one coordinator and the built-in action already does the same thing for free.
+See [Data Updates](../README.md#data-updates) in the README: how long a change made in the MiGo app takes to show, and how to shorten it.
