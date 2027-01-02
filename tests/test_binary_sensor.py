@@ -62,6 +62,17 @@ class TestMigoGatewayBinarySensor:
         assert [sensors[key].is_on for key in warnings] == expected
         assert sensors["boiler_error"].is_on is (None if errors is None else bool(errors))
 
+    @pytest.mark.parametrize(("reported", "expected"), [(True, True), (False, False), (None, None)])
+    def test_connection(self, mock_coordinator, reported, expected) -> None:
+        """Losing the gateway shows as disconnected, while its other sensors become unavailable."""
+        mock_coordinator.last_update_success = True
+        mock_coordinator.devices["gateway_001"]["reachable"] = reported
+        sensors = {d.key: MigoGatewayBinarySensor(mock_coordinator, "gateway_001", d) for d in GATEWAY_BINARY_SENSORS}
+
+        assert sensors["reachable"].is_on is expected
+        assert sensors["reachable"].available is True
+        assert sensors["ebus_error"].available is (reported is not False)
+
 
 class TestMigoThermostatBinarySensor:
     """Tests for thermostat-attached binary sensors (boiler_status, reachable)."""

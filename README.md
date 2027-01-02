@@ -164,6 +164,7 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 - Maintenance required, water pressure warning and internal boiler fault, which tell you what a boiler error is about
 - **Away mode** (read-only, same state as the switch) *(disabled by default on new installs)*
 - **Scheduled DHW** - hot water state for the currently active schedule time slot
+- Device reachable - tells a lost gateway apart from a thermostat that lost its radio link
 
 #### Thermostat Binary Sensors
 - Boiler status (running/idle)

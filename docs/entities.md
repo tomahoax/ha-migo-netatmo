@@ -214,6 +214,7 @@ instead; see
 | `binary_sensor.migo_{home}_water_pressure_warning` | Water Pressure Warning | problem | The boiler reports a water pressure problem. The gateway gives no value in bar |
 | `binary_sensor.migo_{home}_internal_boiler_fault` | Internal Boiler Fault | problem | The boiler reports an internal fault |
 | `binary_sensor.migo_{home}_ebus_error` | eBus Error | problem | eBus communication error |
+| `binary_sensor.migo_{gateway}_device_reachable` | Device Reachable | connectivity | Gateway is connected to MiGo. Stays available while the other gateway entities are not |
 | `binary_sensor.migo_{home}_away_mode` | Away Mode | - | Home-level Away flag (`therm_mode == "away"`). Read-only companion to `switch.migo_{home}_away_mode`. Disabled by default on new installs. |
 | `binary_sensor.migo_{home}_dhw_schedule` | Scheduled DHW | - | Whether hot water production is enabled for the *currently active* time slot of the selected DHW (`event`-type) schedule. Forced `off` while Away is active, even if the schedule/slot itself can't be resolved. State is `unknown` (never a guessed value) if it can't be resolved and Away is not active. See [API Reference](api/reference.md#event-dhw-schedules) for how the slot is resolved. |
 

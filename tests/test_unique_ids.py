@@ -33,6 +33,7 @@ EXPECTED_ENTITIES: list[tuple[str, str, str]] = [
     ("binary_sensor", "migo_netatmo_ebus_error_gateway_001", "binary_sensor.my_home_gateway_ebus_error"),
     ("binary_sensor", "migo_netatmo_maintenance_gateway_001", "binary_sensor.my_home_gateway_maintenance_required"),
     ("binary_sensor", "migo_netatmo_preheating_room_456", "binary_sensor.my_home_thermostat_preheating"),
+    ("binary_sensor", "migo_netatmo_reachable_gateway_001", "binary_sensor.my_home_gateway_device_reachable"),
     ("binary_sensor", "migo_netatmo_reachable_module_789", "binary_sensor.my_home_thermostat_device_reachable"),
     (
         "binary_sensor",
