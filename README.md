@@ -115,6 +115,7 @@ This integration creates **two separate devices** in Home Assistant:
 - **Gas for heating** / **Gas for hot water** - Measured gas consumption in kWh, per day
 - **Electricity for heating** / **Electricity for hot water** - The boiler's own electricity use in kWh, per day
 - **Daily boiler runtime** - Boiler operation time in seconds
+- **Requested flow temperature** - Heating water temperature the thermostat asks the boiler for, in °C. It is 0 when it asks for no heating, and it is not a measured water temperature
 
 The four energy sensors are `device_class: energy` in kWh and go directly into the Energy Dashboard. The runtime sensor cannot: see [Energy Dashboard Integration](#energy-dashboard-integration)
 
@@ -228,7 +229,7 @@ This integration is **cloud polling**: it periodically calls the Netatmo API use
 
 1. Fetches real-time status (`/api/homestatus`) - room temperatures, setpoints, connectivity, boiler status.
 2. Fetches module configuration (`/syncapi/v1/getconfigs`) - DHW setpoint temperature and similar settings not present in the status response.
-3. Fetches consumption history (`/api/getmeasure`) - boiler runtime plus measured gas and electricity energy, all six measures in a single request.
+3. Fetches consumption history (`/api/getmeasure`) - boiler runtime plus measured gas and electricity energy, all six measures in a single request. A second request reads the requested flow temperature.
 
 The default interval is **5 minutes (300 seconds)**, configurable between 60 and 3600 seconds (see [Configuration Options](#configuration-options)). A shorter interval gives more responsive updates at the cost of more API calls; a longer interval reduces load on the (unofficial, reverse-engineered) API.
 

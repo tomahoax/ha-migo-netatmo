@@ -15,6 +15,9 @@
       "daily_boiler_runtime": {
         "default": "mdi:fire"
       },
+      "flow_setpoint": {
+        "default": "mdi:thermometer-water"
+      },
       "gateway_firmware": {
         "default": "mdi:chip"
       },

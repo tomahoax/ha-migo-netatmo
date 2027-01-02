@@ -837,8 +837,9 @@ device_id=<gateway_mac>&module_id=<thermostat_mac>&scale=1day&type=sum_boiler_on
 | `sum_energy_gaz_hot_water` | Wh | Gas burned for domestic hot water |
 | `sum_energy_elec_heating` | Wh | Boiler electricity use for heating |
 | `sum_energy_elec_hot_water` | Wh | Boiler electricity use for hot water |
+| `flow_setpoint` | °C | Requested heating water temperature, 0 for none (`5min` scale) |
 
-> **All six can be requested in a single call.** The response carries one value per
+> **The first six can be requested in a single call.** The response carries one value per
 > requested type, positionally, in the order requested. Verified against a live
 > NAVaillant gateway, so the energy measures cost no extra requests.
 
@@ -878,11 +879,13 @@ The body comes back in one of two shapes, and both are seen in practice:
   `beg_time + index * step_time`.
 
 The scale determines the granularity (e.g. `1day` returns daily totals). The
-integration requests `1day`.
+integration requests `1day`, and `5min` for `flow_setpoint`.
 
 **Notes:**
 - Used by this integration for the **Daily boiler runtime** sensor and the four
   energy sensors
+- `flow_setpoint` is the heating water temperature the thermostat asks the boiler for,
+  in °C, with 0 for no request. New rows arrive about every 10 minutes
 - The energy measures are what the Energy dashboard accepts (`device_class: energy`
   in kWh). The runtime measure is not, and no arithmetic on it can be: the dashboard
   filters on device class and unit, not on state class

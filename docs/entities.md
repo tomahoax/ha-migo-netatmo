@@ -137,6 +137,7 @@ from **Settings** → **Devices & services** → **Entities**, filtering on
 | `sensor.migo_{gateway}_electricity_for_heating` | Electricity for heating | kWh | The boiler's own electricity use for heating |
 | `sensor.migo_{gateway}_electricity_for_hot_water` | Electricity for hot water | kWh | The boiler's own electricity use for hot water |
 | `sensor.migo_{gateway}_daily_boiler_runtime` | Daily Boiler Runtime | s | Daily boiler operation time |
+| `sensor.migo_{gateway}_requested_flow_temperature` | Requested flow temperature | °C | Water temperature the thermostat asks the boiler for, 0 when it asks for no heating (diagnostic) |
 
 The four energy sensors are `device_class: energy`, `state_class: total_increasing`,
 in kWh, so they can be added to the Energy dashboard directly. Values are read in Wh
@@ -147,6 +148,10 @@ and must not be added there. Home Assistant accepts `device_class: energy` for b
 source types, and a gas figure measured in kWh has no alternative device class:
 `device_class: gas` requires a volume unit. See
 [Energy Dashboard Integration](../README.md#energy-dashboard-integration).
+
+The requested flow temperature comes from a 5-minute history that the gateway updates
+about every 10 minutes. It is `unknown` when the newest reading is more than 45 minutes
+old. It is a request, not a measured water temperature.
 
 The daily boiler runtime sensor:
 - `device_class`: duration
