@@ -95,7 +95,7 @@ jobs:
       # uv rather than pip so the job resolves from uv.lock, exactly like the
       # pre-commit hook, instead of doing a fresh resolve on every run.
       - name: Set up uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78  # v7.6.0
         with:
           python-version: ${{ env.DEFAULT_PYTHON }}
           # Without a suffix this job's cache key is identical to the test
@@ -131,7 +131,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78  # v7.6.0
         with:
           python-version: ${{ matrix.python-version }}
           # Both matrix legs otherwise resolve to the same cache key (same
@@ -178,7 +178,7 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: matrix.ha == 'latest'
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32  # v7.2.0
         with:
           files: ./coverage.xml
           fail_ci_if_error: false
