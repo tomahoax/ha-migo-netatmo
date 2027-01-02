@@ -52,7 +52,9 @@ def _weekly_slots(home: Mapping[str, Any]) -> list[tuple[int, str]] | None:
     the same rules as the get_weekly_schedule action.
     """
     try:
-        (schedule,) = (s for s in home.get("schedules", []) if s.get("type") == SCHEDULE_TYPE_THERM and s["selected"])
+        (schedule,) = (
+            s for s in home.get("schedules", []) if s.get("type") == SCHEDULE_TYPE_THERM and s.get("selected")
+        )
         weekly_transitions(schedule)  # Raises when the week is incomplete or ambiguous
         titles = {zone["id"]: _title(zone) for zone in schedule["zones"]}
         return sorted((row["m_offset"], titles[row["zone_id"]]) for row in schedule["timetable"])

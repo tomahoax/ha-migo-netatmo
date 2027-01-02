@@ -114,6 +114,14 @@ async def test_unsupported_schedule(hass, heating, init_integration, change) -> 
     assert err.value.translation_key == "unsupported_schedule"
 
 
+async def test_inactive_schedule_without_selected(hass, heating, homes_data_response, init_integration) -> None:
+    """The API may leave `selected` out of a schedule that is not active."""
+    homes_data_response["body"]["homes"][0]["schedules"].append({"id": "schedule_002", "name": "Eco", "type": "therm"})
+    await init_integration.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(CALENDAR).state == "on"
+
+
 async def test_no_calendar_without_supported_schedule(hass, init_integration) -> None:
     """The default fixture has no complete timetable, so there is no calendar."""
     assert hass.states.get(CALENDAR) is None
