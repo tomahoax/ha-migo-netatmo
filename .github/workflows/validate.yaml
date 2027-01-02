@@ -157,6 +157,17 @@ jobs:
         # rather than assumed - re-check this note at the next floor bump.
         run: uv pip install "pytest-homeassistant-custom-component==0.13.365"
 
+      - name: Move to the newest Home Assistant the test harness supports
+        if: matrix.ha == 'latest'
+        # uv.lock follows the minimum version, so without this step both legs
+        # would test the same one. Home Assistant pins its Bluetooth libraries
+        # only in its constraints file, and the harness breaks with newer ones.
+        run: |
+          uv pip install --upgrade pytest-homeassistant-custom-component
+          CONSTRAINTS=$(uv run --no-sync python -c "import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).with_name('package_constraints.txt'))")
+          uv pip install "$(grep '^habluetooth==' "$CONSTRAINTS")"
+          uv run --no-sync python -c "import homeassistant.const as c; print('Home Assistant', c.__version__)"
+
       - name: Run tests with pytest
         run: |
           uv run --no-sync pytest tests/ \
