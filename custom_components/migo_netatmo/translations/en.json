@@ -69,7 +69,16 @@
       }
     }
   },
+  "services": {
+    "get_weekly_schedule": {
+      "name": "Get weekly schedule",
+      "description": "Read the active heating and hot water timetables from the last update."
+    }
+  },
   "exceptions": {
+    "unsupported_schedule": {
+      "message": "Cannot read the active schedule. Check for a complete fixed timetable with one heating room and at most one hot water module."
+    },
     "auth_failed": {
       "message": "Authentication with the MiGO API failed: {error}"
     },

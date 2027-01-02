@@ -158,6 +158,33 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 - Active schedule (see [Weekly scheduling](#weekly-scheduling) for finer control)
 - **Heating algorithm** - Gateway, simple (hysteresis) or advanced (PID), as in the MiGo app
 
+### Read the weekly schedule
+
+To see when the heating or hot water will change next, run **MiGo (Netatmo) → Get weekly schedule** in Developer Tools → Actions. Select your **Active schedule** entity. The action reads the last completed update without contacting MiGo or changing the timetable.
+
+```yaml
+action: migo_netatmo.get_weekly_schedule
+target:
+  entity_id: select.my_home_gateway_active_schedule
+response_variable: week
+```
+
+In a script, `week` contains a result for each targeted entity. In this example the temperature changes to 20.5 °C on Monday at 07:00. Hot water starts an hour earlier.
+
+```yaml
+select.my_home_gateway_active_schedule:
+  heating:
+    - {minute_of_week: 0, temperature: 18}
+    - {minute_of_week: 420, temperature: 20.5}
+  hot_water:
+    - {minute_of_week: 360, enabled: true}
+    - {minute_of_week: 1320, enabled: false}
+```
+
+Each list runs from Monday 00:00 in local time (`minute_of_week: 0`). The last setting carries over until the first change of the next week. Heating and hot water can have different change times. If MiGo has no linked or selected hot water schedule, `hot_water` is `null`.
+
+The action supports fixed times for a single heating room and at most one hot water module. It reports an error for ambiguous or incomplete timetables and sunrise or sunset rules.
+
 ## Configuration Options
 
 After installation, you can configure the integration options:

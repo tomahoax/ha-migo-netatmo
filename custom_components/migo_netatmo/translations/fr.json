@@ -69,7 +69,16 @@
       }
     }
   },
+  "services": {
+    "get_weekly_schedule": {
+      "name": "Lire le planning hebdomadaire",
+      "description": "Consulter les horaires de chauffage et d’eau chaude de la dernière mise à jour."
+    }
+  },
   "exceptions": {
+    "unsupported_schedule": {
+      "message": "Impossible de lire le planning actif. Vérifiez que les horaires sont fixes et complets, avec une seule pièce chauffée et au plus un module d’eau chaude."
+    },
     "auth_failed": {
       "message": "Échec de l'authentification auprès de l'API MiGO : {error}"
     },
