@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import MigoApi, MigoApiError, MigoAuthError, MigoConnectionError
 from .const import (
@@ -52,6 +53,11 @@ _LOGGER = logging.getLogger(__name__)
 
 # The gateway records the requested flow temperature about every 10 minutes
 FLOW_MAX_AGE = 45 * 60
+
+# Energy and boiler time are daily totals, so they are read less often than the
+# rest. The margin keeps a refresh that comes just before the end of the interval.
+CONSUMPTION_INTERVAL = timedelta(minutes=30)
+CONSUMPTION_MARGIN = timedelta(seconds=30)
 
 
 def _consumption_record(values: Sequence[Any], timestamp: int) -> ConsumptionData:
@@ -149,6 +155,7 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         self.rooms: dict[str, RoomData] = {}
         self.devices: dict[str, ModuleData] = {}
         self.consumption: dict[str, ConsumptionData] = {}
+        self._consumption_read: dict[str, float] = {}
         self.flow_setpoint: dict[str, float | None] = {}
         # Optimistic cache for config values the API does not echo back after a
         # write. Keys are interpolated (f"heating_curve_{device_id}"), so they
@@ -539,6 +546,9 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             else:
                 self.flow_setpoint.pop(device_id, None)
 
+            if not self._is_consumption_due(device_id):
+                continue
+
             try:
                 response = await self.api.get_measure(
                     device_id=device_id,
@@ -573,6 +583,7 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                             if isinstance(values, list) and len(values) >= 2 and values[0] is not None:
                                 record = _consumption_record(values, int(ts))
                                 self.consumption[device_id] = record
+                                self._consumption_read[device_id] = time.monotonic()
                                 _LOGGER.debug("Consumption for device %s: %s", device_id, record)
                                 break
 
@@ -606,6 +617,7 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                                 timestamp = beg_time + (len(series) - 1 - i) * step_time
                                 record = _consumption_record(entry, timestamp)
                                 self.consumption[device_id] = record
+                                self._consumption_read[device_id] = time.monotonic()
                                 _LOGGER.debug("Consumption for device %s: %s", device_id, record)
                                 break
 
@@ -614,6 +626,20 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 raise
             except MigoApiError as err:
                 _LOGGER.debug("Failed to get consumption for device %s: %s", device_id, err)
+
+    def _is_consumption_due(self, device_id: str) -> bool:
+        """Return True when the daily totals of this gateway should be read again.
+
+        They are also read at each refresh in the last half hour of the day, or
+        the energy used after the last read would be lost when the day changes.
+        """
+        last_read = self._consumption_read.get(device_id)
+        if last_read is None:
+            return True
+        now = dt_util.now()
+        if (now + CONSUMPTION_INTERVAL).date() != now.date():
+            return True
+        return time.monotonic() - last_read >= (CONSUMPTION_INTERVAL - CONSUMPTION_MARGIN).total_seconds()
 
     def _is_flow_setpoint_enabled(self, device_id: str) -> bool:
         """Return whether the requested flow temperature sensor is in use.

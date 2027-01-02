@@ -25,6 +25,7 @@ Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this rele
 - Device reachable sensor for the gateway, like the one the thermostat has (#61).
 
 ### Changed
+- Energy and boiler runtime are read every 30 minutes instead of at each refresh, because they are daily totals. This makes about 20% fewer requests, so a shorter update interval costs less. The options screen and the README now explain how long a change made in the MiGo app takes to show.
 - **Turning the thermostat on resumes its schedule.** Before, `climate.turn_on` started a manual hold at the temperature shown, which is 7 °C while the thermostat is off. An automation that relies on a manual hold should set the HVAC mode to `heat`. If the thermostat is already on, nothing changes, so Away or a manual hold goes on.
 - Heating anticipation and DHW always on are now in the Configuration card, like the other settings. Home Assistant does not offer configuration entities to voice assistants by default.
 - The thermostat entity is now named after its device, without a second "Thermostat". Entity IDs do not change on an existing install. On a new one it is `climate.<home>_thermostat`.

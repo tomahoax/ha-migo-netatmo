@@ -51,11 +51,18 @@ This integration was created to fill that gap by reverse-engineering the Netatmo
 |-------------|:----:|------------------|
 | **MiGo** | <img src="docs/images/migo-app-icon.png" width="40"> | **Compatible** |
 | **MiGO Link** | <img src="docs/images/migo-link-app-icon.png" width="40"> | Not compatible |
+| **eRELAX** / **vSMART** | - | Not compatible: a user reported that the sign-in is refused |
 
 ### Tested boilers
 
-- Saunier Duval Isotwin Condens 25-A
-- Saunier Duval Duomax Condens F30 90/1 with a MiGo thermostat (reported by a user in November 2026)
+| Boiler | Result | Source |
+|--------|--------|--------|
+| Saunier Duval Isotwin Condens 25-A | Works | Maintainer |
+| Saunier Duval Isotwin Condens (exact model not given) | Works | User report, August 2026 |
+| Saunier Duval Duomax Condens F30 90 | Works | User reports, August and November 2026 |
+| Saunier Duval ThemaPlus Condens 25-A | Readings work. Changing the mode gave errors with the version of that time, and nobody has reported a new test since | User report, March 2026 |
+
+User reports come from the community and were made with the version available on that date. If your boiler is missing, or if you can test the ThemaPlus Condens again, please [open an issue](https://github.com/tomahoax/ha-migo-netatmo/issues).
 
 ## Features
 
@@ -222,7 +229,7 @@ After installation, you can configure the integration options:
 | **Update interval** | How often to poll the API for updates | 60 - 3600 seconds | 300 seconds (5 min) |
 
 > [!TIP]
-> Lower polling intervals provide more responsive updates but may increase API load. A 5-minute interval is recommended for normal use.
+> This is the longest time before a change made in the MiGo app shows in Home Assistant. See [Data Updates](#data-updates) before you lower it.
 
 ### Changing credentials
 
@@ -235,15 +242,44 @@ If your password expired, Home Assistant shows a **Reauthenticate** repair inste
 
 ## Data Updates
 
-This integration is **cloud polling**: it periodically calls the Netatmo API used by the MiGo app, there is no push/webhook mechanism. Each refresh cycle:
+MiGo does not tell Home Assistant when something changes, so the integration reads your account at a regular interval (**cloud polling**). This gives two cases:
 
-1. Fetches real-time status (`/api/homestatus`) - room temperatures, setpoints, connectivity, boiler status.
-2. Fetches module configuration (`/syncapi/v1/getconfigs`) - DHW setpoint temperature and similar settings not present in the status response.
-3. Fetches consumption history (`/api/getmeasure`) - boiler runtime plus measured gas and electricity energy, all six measures in a single request. A second request reads the requested flow temperature.
+- A change made in Home Assistant shows at once.
+- A change made in the MiGo app or on the thermostat shows at the next refresh, so after **5 minutes at most** by default.
 
-The default interval is **5 minutes (300 seconds)**, configurable between 60 and 3600 seconds (see [Configuration Options](#configuration-options)). A shorter interval gives more responsive updates at the cost of more API calls; a longer interval reduces load on the (unofficial, reverse-engineered) API.
+### Seeing app changes sooner
 
-Between scheduled refreshes, Home Assistant's built-in **Update** action (`homeassistant.update_entity`, also available from any migo_netatmo entity's more-info dialog) forces an immediate update - useful right after changing something in the MiGo app itself. There is no dedicated refresh button entity: every entity shares one coordinator, so the built-in action already does the same thing for free. If a refresh fails (network issue, expired token), affected entities go `unavailable` and the failure is logged once; they recover automatically on the next successful refresh.
+Lower the **Update interval** in the [configuration options](#configuration-options). 120 seconds is a good compromise. Every installation shares the MiGo app's access to the service, and MiGo refuses requests when there are too many, so avoid 60 seconds unless you need it.
+
+| Update interval | Requests per hour, about |
+|---|---|
+| 300 seconds (default) | 38 |
+| 120 seconds | 92 |
+| 60 seconds | 182 |
+
+These figures are for one home with one gateway. The requested flow temperature sensor, disabled by default, adds one request per refresh.
+
+To refresh once, for example right after a change in the app, call the `homeassistant.update_entity` action on any MiGo entity. All entities are refreshed together. This button does it from a dashboard (replace the entity ID with yours):
+
+```yaml
+type: button
+name: Refresh MiGo
+icon: mdi:refresh
+tap_action:
+  action: perform-action
+  perform_action: homeassistant.update_entity
+  data:
+    entity_id: climate.my_thermostat
+```
+
+### What a refresh reads
+
+1. Homes, rooms, devices and schedules (`/api/homesdata`).
+2. Real-time status (`/api/homestatus`): room temperatures, setpoints, connectivity and boiler status.
+3. Module configuration (`/syncapi/v1/getconfigs`): hot water temperature and similar settings.
+4. Energy and boiler runtime (`/api/getmeasure`), every 30 minutes only, and at each refresh in the last half hour of the day. These are daily totals. A manual refresh does not read them sooner.
+
+If a refresh fails (network issue, expired token), affected entities go `unavailable` and the failure is logged once. They recover at the next successful refresh.
 
 ## Installation
 

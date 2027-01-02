@@ -448,3 +448,46 @@ class TestCoordinatorConsumption:
         assert call_kwargs["scale"] == "1day"
         assert "sum_boiler_on" in call_kwargs["measure_types"]
         assert "sum_boiler_off" in call_kwargs["measure_types"]
+
+
+class TestConsumptionInterval:
+    """Daily totals are read less often than the rest."""
+
+    @pytest.fixture(autouse=True)
+    async def _noon(self, hass, freezer):
+        await hass.config.async_set_time_zone("Europe/Paris")
+        freezer.move_to("2026-12-10 11:00:00+00:00")
+
+    async def test_read_every_half_hour(self, coordinator, mock_api, freezer) -> None:
+        """Six refreshes five minutes apart read the totals once, and the seventh reads them again."""
+        for _ in range(6):
+            await coordinator._async_update_data()
+            assert coordinator.consumption["gateway_001"]
+            freezer.tick(299.9)
+        assert mock_api.get_measure.await_count == 1
+        for method in (mock_api.get_homes_data, mock_api.get_home_status, mock_api.get_configs):
+            assert method.await_count == 6
+        await coordinator._async_update_data()
+        assert mock_api.get_measure.await_count == 2
+
+    async def test_end_of_day(self, coordinator, mock_api, freezer) -> None:
+        """Each refresh of the last half hour reads them, in the time zone of Home Assistant."""
+        freezer.move_to("2026-12-10 22:25:00+00:00")
+        await coordinator._async_update_data()
+        freezer.tick(240)
+        await coordinator._async_update_data()
+        assert mock_api.get_measure.await_count == 1
+        for expected in (2, 3):
+            freezer.tick(300)
+            await coordinator._async_update_data()
+            assert mock_api.get_measure.await_count == expected
+
+    @pytest.mark.parametrize("failure", [MigoApiError("down"), [{"body": {}}]])
+    async def test_failed_read_is_tried_again(self, coordinator, mock_api, failure) -> None:
+        """An error or an empty answer does not wait for half an hour."""
+        mock_api.get_measure.side_effect = failure
+        await coordinator._async_update_data()
+        mock_api.get_measure.side_effect = None
+        await coordinator._async_update_data()
+        assert mock_api.get_measure.await_count == 2
+        assert coordinator.consumption["gateway_001"]

@@ -64,7 +64,7 @@
           "update_interval": "Update interval (seconds)"
         },
         "data_description": {
-          "update_interval": "How often to poll the API for updates (60-3600 seconds)"
+          "update_interval": "The longest time before a change made in the MiGo app shows in Home Assistant (60-3600 seconds). A lower value makes more requests to MiGo, which limits them."
         }
       }
     }

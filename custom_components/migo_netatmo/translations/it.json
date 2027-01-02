@@ -64,7 +64,7 @@
           "update_interval": "Intervallo di aggiornamento (secondi)"
         },
         "data_description": {
-          "update_interval": "Frequenza di interrogazione dell'API (60-3600 secondi)"
+          "update_interval": "Tempo massimo prima che una modifica fatta nell'app MiGo appaia in Home Assistant (60-3600 secondi). Un valore più basso invia più richieste a MiGo, che le limita."
         }
       }
     }

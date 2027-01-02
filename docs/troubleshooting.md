@@ -52,6 +52,12 @@ This guide helps you resolve common issues with the MiGo integration.
 3. Check logs for API errors
 4. Use Home Assistant's **Update** action (`homeassistant.update_entity`) to force an update
 
+### Changes made in the MiGo app show late
+
+**Symptoms**: A change made in the MiGo app takes up to 5 minutes to show in Home Assistant.
+
+This is the normal update interval. See [Data Updates](../README.md#data-updates) to shorten it or to refresh on demand.
+
 ### Temperature not updating
 
 **Symptoms**: Current temperature is stale or incorrect.
