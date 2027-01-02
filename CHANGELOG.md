@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Netatmo outage (HTTP 5xx or 429 on sign-in) no longer starts a re-authentication flow: the integration retries later instead. Only a rejection of the credentials (HTTP 400, 401 or 403) asks for a new password.
 - A request timeout during sign-in or a refresh is now handled as a connection error, and a response that is not valid JSON no longer escapes as an unhandled error.
 - Reconfiguring the account now checks the new password against the custom client ID and secret you saved, instead of the default ones.
+- A failed refresh no longer leaves entities with partial or empty data: the previous data is kept until a refresh fully succeeds.
+- Entities whose room, device or home is no longer reported by the MiGO account now show as unavailable instead of keeping their last state.
 
 ## [1.0.0] - 2026-10-05
 
