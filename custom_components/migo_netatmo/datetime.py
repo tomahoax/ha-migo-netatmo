@@ -211,7 +211,8 @@ class MigoAwayReturnDateTime(MigoGatewayControlEntity, DateTimeEntity):
             return None
 
         endtime = home_data.get("therm_mode_endtime")
-        if endtime is None:
+        # Empty once passed: MiGo may still report it until the next poll.
+        if endtime is None or endtime <= dt_util.utcnow().timestamp():
             return None
         return datetime.fromtimestamp(endtime, tz=UTC)
 

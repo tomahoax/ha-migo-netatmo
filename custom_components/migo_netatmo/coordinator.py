@@ -5,12 +5,13 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, override
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_call_later, async_track_point_in_utc_time
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -25,6 +26,9 @@ from .const import (
     KEY_MODULES,
     KEY_ROOMS,
     MEASURE_TYPES,
+    MODE_AWAY,
+    MODE_MANUAL,
+    MODE_MAX,
 )
 from .helpers import (
     control_mode_cache_key,
@@ -58,6 +62,9 @@ FLOW_MAX_AGE = 45 * 60
 # rest. The margin keeps a refresh that comes just before the end of the interval.
 CONSUMPTION_INTERVAL = timedelta(minutes=30)
 CONSUMPTION_MARGIN = timedelta(seconds=30)
+
+# Time left to MiGo to go back to the schedule once a hold or Away ends
+END_REFRESH_DELAY = timedelta(seconds=30)
 
 
 def _consumption_record(values: Sequence[Any], timestamp: int) -> ConsumptionData:
@@ -174,6 +181,7 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         # _fetch_home_status/_fetch_home_configs.
         self._last_status: dict[str, tuple[dict[str, RoomStatus], dict[str, ModuleStatus]]] = {}
         self._status_errors: dict[str, MigoApiError] = {}
+        self._cancel_end: CALLBACK_TYPE | None = None
         self._last_configs: dict[str, dict[str, ModuleConfigData]] = {}
         self._homes_with_old_configs: set[str] = set()
 
@@ -271,6 +279,53 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             # integration goes unavailable, and logs recovery on the next
             # successful refresh. Logging here would duplicate it every cycle.
             raise UpdateFailed(f"Error communicating with API: {err}") from err
+
+    @override
+    def _async_refresh_finished(self) -> None:
+        """Plan the next end of a manual hold, a Boost or Away.
+
+        Without this, the end time and the mode stay on display until the next
+        poll, several minutes after the hold is over.
+        """
+        if not self.last_update_success:
+            return
+        self._cancel_end_timer()
+        ends = [
+            room.get("therm_setpoint_end_time")
+            for room in self.rooms.values()
+            if room.get("therm_setpoint_mode") in (MODE_MANUAL, MODE_MAX)
+        ] + [home.get("therm_mode_endtime") for home in self.homes.values() if home.get("therm_mode") == MODE_AWAY]
+        now = dt_util.utcnow().timestamp()
+        if future := [end for end in ends if end and end > now]:
+            self._cancel_end = async_track_point_in_utc_time(
+                self.hass, self._async_handle_end, dt_util.utc_from_timestamp(min(future))
+            )
+
+    @callback
+    def _async_handle_end(self, _now: datetime) -> None:
+        """Empty the end time now, and read the new mode a little later."""
+        self._cancel_end = None
+        self.async_update_listeners()
+        if not self.config_entry.pref_disable_polling:
+            self._cancel_end = async_call_later(self.hass, END_REFRESH_DELAY, self._async_refresh_after_end)
+
+    async def _async_refresh_after_end(self, _now: datetime) -> None:
+        """Read the mode MiGo went back to."""
+        self._cancel_end = None
+        await self.async_request_refresh()
+
+    @callback
+    def _cancel_end_timer(self) -> None:
+        """Drop the planned end, if any."""
+        if self._cancel_end is not None:
+            self._cancel_end()
+            self._cancel_end = None
+
+    @override
+    async def async_shutdown(self) -> None:
+        """Stop the timer together with the polling."""
+        self._cancel_end_timer()
+        await super().async_shutdown()
 
     async def _process_home(
         self,

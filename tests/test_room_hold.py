@@ -7,10 +7,12 @@ from datetime import timedelta
 import pytest
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.migo_netatmo.api import MigoApiError
 
 HOLD = "datetime.my_home_thermostat_manual_hold_until"
+CLIMATE = "climate.my_home_thermostat"
 PREHEATING = "binary_sensor.my_home_thermostat_preheating"
 
 
@@ -112,3 +114,71 @@ async def test_preheating(hass, room, init_integration, reported, state) -> None
     room["anticipating"] = reported
     await _refresh(hass, init_integration)
     assert hass.states.get(PREHEATING).state == state
+
+
+async def _tick(hass, freezer, seconds: float) -> None:
+    freezer.tick(seconds)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+@pytest.mark.parametrize("mode", ["manual", "max"])
+async def test_end_is_followed_without_waiting_for_the_next_poll(
+    hass, freezer, room, home_status_response, mock_api, mock_config_entry, patch_migo_api, mode
+) -> None:
+    """The value is emptied at the end of the hold, then the thermostat goes back to Auto."""
+    room.update(therm_setpoint_mode=mode, therm_setpoint_end_time=_in(seconds=100))
+    mock_config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(CLIMATE).state == "heat"
+    polls = mock_api.get_home_status.await_count
+
+    await _tick(hass, freezer, 102)
+    assert hass.states.get(HOLD).state == "unknown"
+    assert mock_api.get_home_status.await_count == polls
+
+    room["therm_setpoint_mode"] = "home"
+    await _tick(hass, freezer, 31)
+    assert mock_api.get_home_status.await_count == polls + 1
+    assert hass.states.get(CLIMATE).state == "auto"
+
+    await _tick(hass, freezer, 60)
+    assert mock_api.get_home_status.await_count == polls + 1
+
+
+async def test_moved_end_replaces_the_old_one(hass, freezer, room, init_integration, mock_api) -> None:
+    """Nothing happens at the first end once the hold is longer."""
+    room["therm_setpoint_end_time"] = _in(seconds=100)
+    await _refresh(hass, init_integration)
+    room["therm_setpoint_end_time"] = later = _in(seconds=200)
+    await _refresh(hass, init_integration)
+    polls = mock_api.get_home_status.await_count
+
+    await _tick(hass, freezer, 140)
+    assert hass.states.get(HOLD).state == _time(later)
+    assert mock_api.get_home_status.await_count == polls
+
+
+async def test_away_end_is_emptied(hass, freezer, homes_data_response, init_integration) -> None:
+    """The return time of Away does not stay on display once it has passed."""
+    homes_data_response["body"]["homes"][0].update(therm_mode="away", therm_mode_endtime=_in(seconds=100))
+    await _refresh(hass, init_integration)
+    away = next(s.entity_id for s in hass.states.async_all("datetime") if "away" in s.entity_id)
+    assert hass.states.get(away).state != "unknown"
+
+    await _tick(hass, freezer, 102)
+    assert hass.states.get(away).state == "unknown"
+
+
+async def test_no_extra_poll_when_polling_is_disabled(hass, freezer, room, init_integration, mock_api) -> None:
+    """Home Assistant lets the user turn polling off for the integration."""
+    room["therm_setpoint_end_time"] = _in(seconds=100)
+    await _refresh(hass, init_integration)
+    hass.config_entries.async_update_entry(init_integration, pref_disable_polling=True)
+    polls = mock_api.get_home_status.await_count
+
+    await _tick(hass, freezer, 102)
+    await _tick(hass, freezer, 31)
+    assert hass.states.get(HOLD).state == "unknown"
+    assert mock_api.get_home_status.await_count == polls

@@ -46,6 +46,7 @@ Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this rele
 - The DHW temperature, temperature offset, hysteresis threshold and manual setpoint duration now have a device class, so Home Assistant can convert them to the units you use.
 - In an account with several homes, a home whose status MiGo refuses no longer makes the entities of the other homes unavailable.
 - Setting a temperature while Hot water only is active no longer shows Heat with the boiler unable to heat when MiGo's answer is lost.
+- When a manual hold, a Boost or Away ends, its end time is emptied at that moment and the thermostat shows its new mode about 30 seconds later, instead of at the next refresh.
 
 ### Security
 - Sign-in no longer follows redirects. Before, a faulty or compromised Netatmo server could have sent your MiGO password on to another address. This has never been observed.
