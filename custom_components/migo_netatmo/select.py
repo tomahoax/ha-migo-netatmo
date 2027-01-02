@@ -148,18 +148,13 @@ class MigoScheduleSelect(MigoHomeControlEntity, SelectEntity):
                 translation_placeholders={"schedule": option},
             )
 
-        _LOGGER.debug(
-            "Switching to schedule %s (id=%s) for home %s",
-            option,
-            schedule_id,
-            self._home_id,
-        )
+        _LOGGER.debug("Switching to schedule %s for home %s", schedule_id, self._home_id)
         await self._call_api_and_refresh(
             self._api.switch_home_schedule,
             home_id=self._home_id,
             schedule_id=schedule_id,
         )
-        _LOGGER.debug("Schedule switched to %s for home %s", option, self._home_id)
+        _LOGGER.debug("Schedule switched to %s for home %s", schedule_id, self._home_id)
 
 
 class MigoHeatingAlgorithmSelect(MigoGatewayControlEntity, SelectEntity):

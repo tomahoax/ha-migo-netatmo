@@ -300,6 +300,11 @@ Leave these empty to use the default MiGO app credentials.
 > username and password. Use the advanced fields above only if you have your own
 > client credentials and prefer not to rely on the bundled ones.
 
+> [!NOTE]
+> Home Assistant stores your MiGO password unencrypted in its `.storage` folder, as
+> it does for other integrations. Backups contain it too, so keep them encrypted or
+> in a safe place.
+
 ### Switching to a pre-release (dev) build
 
 Development happens on the `dev` branch, and pre-releases are published from it so

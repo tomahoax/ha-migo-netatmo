@@ -18,7 +18,7 @@ from ..const import (
 from ..models import TokenResponse
 from ..redact import mask_email
 from .exceptions import MigoApiError, MigoAuthError, MigoConnectionError
-from .transport import _as_json_object, _read_json
+from .transport import _as_json_object, _read_json, _summarise_error_body
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -87,6 +87,8 @@ class AuthMixin:
                 data=data,
                 headers=self._build_auth_headers(),
                 timeout=self._timeout,
+                # A 307/308 would send the credentials on to the other host.
+                allow_redirects=False,
             ) as response:
                 if response.status == 400:
                     error_msg = "Authentication failed"
@@ -95,7 +97,7 @@ class AuthMixin:
                     except ValueError, aiohttp.ContentTypeError:
                         error_data = None
                     if isinstance(error_data, dict):
-                        error_msg = str(error_data.get("error", error_msg))
+                        error_msg = _summarise_error_body(str(error_data.get("error", error_msg)))
                     _LOGGER.error("Authentication failed: %s", error_msg)
                     raise MigoAuthError(error_msg)
 
@@ -157,6 +159,8 @@ class AuthMixin:
                 data=data,
                 headers=self._build_auth_headers(),
                 timeout=self._timeout,
+                # A 307/308 would send the credentials on to the other host.
+                allow_redirects=False,
             ) as response:
                 if response.status != 200:
                     _LOGGER.warning(

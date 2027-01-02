@@ -29,6 +29,11 @@ Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this rele
 - Device info no longer uses the dict-style access deprecated in Home Assistant 2026.12 (stops working in 2027.12) (issue #48, #49).
 - Setting a target temperature from the climate card now also switches the boiler back to heating, as the Heat and Boost modes already did. Before, a temperature set right after Hot water only left the boiler unable to heat (#43). If the temperature cannot be set, or the automation that sets it is interrupted, a home in Hot water only goes back to that mode. The same applies to Heat and Boost.
 
+### Security
+- Sign-in no longer follows redirects. Before, a faulty or compromised Netatmo server could have sent your MiGO password on to another address. This has never been observed.
+- Error messages from the API are redacted before they are logged or shown, and debug logs no longer contain schedule or device names.
+- When adding the account fails, the form no longer sends your password back to the browser.
+
 ### Documentation
 - The README explains how to build a weekly programme with Velair or Versatile Thermostat.
 - The API reference describes how the MiGo app saves schedule edits (issue #38).

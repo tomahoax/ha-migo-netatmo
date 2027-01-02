@@ -122,7 +122,12 @@ numbers, and the names of your homes, rooms and schedules. What is kept, because
 it is what makes a bug report actionable and it identifies neither you nor your
 home: device, home, room and module IDs, device types, and every measurement.
 
-Credentials are never logged at any level, redacted or otherwise.
+The integration never logs your password or tokens, at any level.
+
+Home Assistant itself writes the title of the integration entry in its log when
+the integration cannot start. That title is your account email, unless you
+renamed the entry. Entity IDs can also contain the name of your home. Search a
+log for both before you share it.
 
 ### Raw, unredacted payloads
 
@@ -167,7 +172,8 @@ If you can't resolve the issue:
 3. [Open a new issue](https://github.com/tomahoax/ha-migo-netatmo/issues/new/choose) with:
    - Home Assistant version
    - Integration version
-   - Relevant logs. Standard debug logs are already redacted and safe to share.
+   - Relevant logs. Debug logs from the integration are redacted, but
+     Home Assistant can add your account email: search for it and remove it.
      If you enabled the raw logger above, do not share those lines
    - A downloaded diagnostics file, which is also redacted
    - Steps to reproduce

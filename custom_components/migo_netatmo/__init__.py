@@ -162,11 +162,7 @@ def _register_stale_device_removal(
         for device in dr.async_entries_for_config_entry(device_registry, entry.entry_id):
             if any(domain == DOMAIN and identifier in known_ids for domain, identifier in device.identifiers):
                 continue
-            _LOGGER.debug(
-                "Removing device %s (%s): no longer reported by the API",
-                device.name,
-                device.identifiers,
-            )
+            _LOGGER.debug("Removing device %s: no longer reported by the API", device.identifiers)
             device_registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
 
     # Run once now: the first refresh happened before this listener existed, so
