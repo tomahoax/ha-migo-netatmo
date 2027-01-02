@@ -161,6 +161,9 @@
       "temperature_offset": {
         "name": "Décalage température"
       },
+      "pid_period": {
+        "name": "Période PID"
+      },
       "hysteresis": {
         "name": "Seuil d'hystérésis"
       },

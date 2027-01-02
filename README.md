@@ -134,6 +134,7 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 #### Gateway Controls
 - **DHW temperature** (45°C - 60°C)
 - **Hysteresis threshold** (0.1°C - 2.0°C)
+- **PID period** (2 - 7 minutes) - Only while the advanced heating algorithm is selected
 
 #### Home Controls
 - **Manual setpoint duration** (5 min - 12 hours)
@@ -591,6 +592,7 @@ This integration uses the Netatmo API (`app.netatmo.net`) which is the backend f
 | `/syncapi/v1/setconfigs` | DHW temperature, DHW always-on |
 | `/api/setroommeasureoffset` | Temperature offset per room |
 | `/api/changeheatingalgo` | Hysteresis settings |
+| `/api/changepidperiod` | PID period |
 | `/api/changeheatingcurve` | Heating curve (slope) |
 | `/api/setheatingsystem` | Heating system type (no entity exposes this yet) |
 

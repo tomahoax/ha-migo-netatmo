@@ -28,6 +28,7 @@ from .const import (
     MANUAL_SETPOINT_DURATION_MAX,
     MANUAL_SETPOINT_DURATION_MIN,
     MANUAL_SETPOINT_DURATION_STEP,
+    PID_PERIODS,
     TEMP_OFFSET_MAX,
     TEMP_OFFSET_MIN,
     TEMP_OFFSET_STEP,
@@ -95,6 +96,21 @@ async def async_setup_entry(
         async_add_entities,
         get_current_ids=lambda: get_devices_by_type(coordinator, DEVICE_TYPE_GATEWAY),
         create_entities=_gateway_numbers,
+    )
+
+    # Only for a gateway that reports its period
+    register_dynamic_entities(
+        entry,
+        coordinator,
+        async_add_entities,
+        get_current_ids=lambda: [
+            device_id
+            for device_id, device in get_devices_by_type(coordinator, DEVICE_TYPE_GATEWAY).items()
+            if device.get("pid_algo_period") in PID_PERIODS
+        ],
+        create_entities=lambda device_id: [
+            MigoPidPeriodNumber(coordinator=coordinator, device_id=device_id, api=data.api)
+        ],
     )
 
     def _room_numbers(room_id: str) -> list[NumberEntity]:
@@ -237,6 +253,66 @@ class MigoTemperatureOffsetNumber(_MigoCachedValueMixin, MigoRoomControlEntity, 
             offset=value,
         )
         _LOGGER.debug("Temperature offset set for room %s", self._room_id)
+
+
+class MigoPidPeriodNumber(_MigoCachedValueMixin, MigoGatewayControlEntity, NumberEntity):
+    """MiGO PID period number entity."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "pid_period"
+    _attr_native_min_value = min(PID_PERIODS.values())
+    _attr_native_max_value = max(PID_PERIODS.values())
+    _attr_native_step = 1
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_mode = NumberMode.SLIDER
+
+    def __init__(
+        self,
+        coordinator: MigoDataUpdateCoordinator,
+        device_id: str,
+        api: MigoApi,
+    ) -> None:
+        """Initialize the PID period number entity."""
+        super().__init__(coordinator, device_id, api)
+        self._attr_unique_id = generate_unique_id("pid_period", device_id)
+
+    @property
+    @override
+    def available(self) -> bool:
+        """Only available with the advanced (PID) algorithm, which is the one that uses it."""
+        return super().available and get_heating_algorithm(self.coordinator, self._device_id) == HEATING_ALGO_PID
+
+    @property
+    @override
+    def _cache_key(self) -> str:
+        """Return the cache key for this entity."""
+        return f"pid_period_{self._device_id}"
+
+    def _native_value_fallback(self) -> int | None:
+        """Return the period reported by the gateway, or None for an unknown code."""
+        code = self._device_data.get("pid_algo_period")
+        return PID_PERIODS.get(code) if code is not None else None
+
+    @property
+    @override
+    def native_value(self) -> int | None:
+        """Return the PID period in minutes."""
+        value: int | None = self._resolve_cached_value(self._native_value_fallback)
+        return value
+
+    @override
+    async def async_set_native_value(self, value: float) -> None:
+        """Set the PID period."""
+        minutes = int(value)
+        await self._call_api_optimistically(
+            self._api.set_pid_period,
+            cache_key=self._cache_key,
+            optimistic_value=minutes,
+            # Kept until a later refresh reports the period
+            clear_cache_on_success=False,
+            device_id=self._device_id,
+            minutes=minutes,
+        )
 
 
 class MigoDHWTemperatureNumber(_MigoCachedValueMixin, MigoGatewayControlEntity, NumberEntity):

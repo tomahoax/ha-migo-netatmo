@@ -161,6 +161,9 @@
       "temperature_offset": {
         "name": "Смещение температуры"
       },
+      "pid_period": {
+        "name": "Период ПИД"
+      },
       "hysteresis": {
         "name": "Порог гистерезиса"
       },

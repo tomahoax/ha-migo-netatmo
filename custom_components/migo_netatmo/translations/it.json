@@ -161,6 +161,9 @@
       "temperature_offset": {
         "name": "Offset temperatura"
       },
+      "pid_period": {
+        "name": "Periodo PID"
+      },
       "hysteresis": {
         "name": "Soglia isteresi"
       },

@@ -190,6 +190,7 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 reported[f"heating_curve_{module_id}"] = device.get("heating_curve")
                 reported[f"hysteresis_{module_id}"] = device.get("simple_heating_algo_deadband")
                 reported[f"heating_algorithm_{module_id}"] = device.get("therm_heating_algorithm")
+                reported[f"pid_period_{module_id}"] = device.get("pid_algo_period")
             for key, value in reported.items():
                 if value is not None and self._cache_written.get(key, 0) <= cache_sequence:
                     self.clear_cached_value(key)

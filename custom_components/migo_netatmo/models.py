@@ -161,6 +161,7 @@ class ModuleConfig(TypedDict):
     subtype: NotRequired[str]  # "NAEbusSdbg"
     # Only returned when homesdata is called with detailed_config
     therm_heating_algorithm: NotRequired[str]  # "simple_algo" or "pid_algo"
+    pid_algo_period: NotRequired[int]  # A code, see const.PID_PERIODS
     oem_serial: NotRequired[str]
     dhw_control: NotRequired[str]  # "instantaneous"
     heating_curve_slope: NotRequired[int]
@@ -240,6 +241,7 @@ class ModuleData(TypedDict):
     oem_serial: NotRequired[str]
     dhw_control: NotRequired[str]
     therm_heating_algorithm: NotRequired[str]
+    pid_algo_period: NotRequired[int]
     wifi_strength: NotRequired[int]
     hardware_version: NotRequired[int]
     boiler_id: NotRequired[str]

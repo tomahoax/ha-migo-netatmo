@@ -64,6 +64,9 @@
       "dhw_temperature": {
         "default": "mdi:water-thermometer"
       },
+      "pid_period": {
+        "default": "mdi:timer-cog-outline"
+      },
       "hysteresis": {
         "default": "mdi:thermometer-lines"
       },

@@ -25,6 +25,7 @@ API_SETHEATINGSYSTEM_URL: Final = f"{API_BASE_URL}/api/setheatingsystem"
 API_SETROOMMEASUREOFFSET_URL: Final = f"{API_BASE_URL}/api/setroommeasureoffset"
 API_SETCONFIGS_URL: Final = f"{API_BASE_URL}/syncapi/v1/setconfigs"
 API_CHANGEHEATINGALGO_URL: Final = f"{API_BASE_URL}/api/changeheatingalgo"
+API_CHANGEPIDPERIOD_URL: Final = f"{API_BASE_URL}/api/changepidperiod"
 # algo_type values, as sent by the MiGo app and echoed back in homesdata
 HEATING_ALGO_SIMPLE: Final = "simple_algo"
 HEATING_ALGO_PID: Final = "pid_algo"
@@ -33,6 +34,9 @@ HEATING_ALGO_PID: Final = "pid_algo"
 FEATURE_WEEKLY_SCHEDULE: Final = 1
 
 HEATING_ALGORITHMS: Final = [HEATING_ALGO_SIMPLE, HEATING_ALGO_PID]
+
+# Period of the PID algorithm in minutes, by the code the API uses for it
+PID_PERIODS: Final = {10: 2, 18: 3, 24: 4, 32: 5, 40: 6, 50: 7}
 API_GETMEASURE_URL: Final = f"{API_BASE_URL}/api/getmeasure"
 API_GETCONFIGS_URL: Final = f"{API_BASE_URL}/syncapi/v1/getconfigs"
 

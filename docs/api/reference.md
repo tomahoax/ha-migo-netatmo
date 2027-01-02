@@ -563,6 +563,23 @@ Selects the heating algorithm, or sets the hysteresis threshold.
 
 ---
 
+### POST `/api/changepidperiod`
+Sets the period of the advanced (PID) algorithm.
+
+**Request:**
+```json
+{
+  "device_id": "<gateway_mac_address>",
+  "period": 32
+}
+```
+
+**Notes:**
+- `period` is a code: 10, 18, 24, 32, 40 and 50 stand for 2, 3, 4, 5, 6 and 7 minutes
+- Read it back from `pid_algo_period` on the gateway in `homesdata`, requested with `detailed_config`
+
+---
+
 ### POST `/api/sethomedata` - Advanced Settings
 
 **Request - Set Anticipation:**
