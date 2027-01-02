@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Entities whose room, device or home is no longer reported by the MiGO account now show as unavailable instead of keeping their last state.
 - Climate: use Home Assistant's `native_*` temperature API (`native_temperature_unit`, `native_current_temperature`, `native_target_temperature`), fixing the deprecation warnings raised since Home Assistant 2026.11 (removal in 2027.11). Still compatible with 2026.9.2.
 - Device info no longer uses the dict-style access deprecated in Home Assistant 2026.12 (stops working in 2027.12) (#48).
+- Setting a target temperature from the climate card now also switches the boiler back to heating, as the Heat and Boost modes already did. Before, a temperature set right after Hot water only left the boiler unable to heat.
+- The Hysteresis and Heating Curve numbers no longer show made-up defaults after a restart. They keep the last value you set from Home Assistant, and show `unknown` until you set one (the MiGO API never reports them back).
 
 ## [1.0.0] - 2026-10-05
 
