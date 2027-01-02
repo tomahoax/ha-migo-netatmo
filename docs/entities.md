@@ -224,6 +224,7 @@ instead; see
 |-------------------|------|-------|-------------|
 | `number.migo_{home}_dhw_temperature` | DHW Temperature | 45-60°C | Hot water temperature setpoint |
 | `number.migo_{home}_hysteresis` | Hysteresis Threshold | 0.1-2.0°C | Heating algorithm threshold. Follows changes made in the MiGo app. If the gateway does not report it, shows the last known value (restored after a restart), or `unknown` |
+| `number.migo_{home}_pid_period` | PID Period | 2-7 min | Period of the advanced (PID) algorithm. Only created when the gateway reports it, and only available while that algorithm is selected. Follows changes made in the MiGo app |
 | `number.migo_{home}_heating_curve` | Heating Curve | 0.0-5.0 | Heating curve slope adjustment. Follows changes made in the MiGo app. If the gateway does not report it, shows the last known value (restored after a restart), or `unknown` |
 
 ### Home Controls

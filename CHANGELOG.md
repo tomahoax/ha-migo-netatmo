@@ -20,6 +20,7 @@ Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this rele
 - Preheating sensor: on while the thermostat heats early for the next scheduled temperature.
 - Heating system (radiators or underfloor) and hot water system (instantaneous or storage tank) selects, as in the MiGo app's settings. Both are disabled by default.
 - Requested flow temperature sensor: the water temperature the thermostat asks the boiler for, 0 °C when it asks for no heating.
+- PID period number (2 to 7 minutes), as in the MiGo app. It appears when the gateway reports its period, and is available while the advanced algorithm is selected.
 
 ### Fixed
 - The room temperature offset now syncs with the MiGo app in both directions, in steps of 0.1 °C (issues #34 and #47, #53).

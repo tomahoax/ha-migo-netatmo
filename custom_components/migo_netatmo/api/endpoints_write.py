@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from ..const import (
     API_CHANGEHEATINGALGO_URL,
     API_CHANGEHEATINGCURVE_URL,
+    API_CHANGEPIDPERIOD_URL,
     API_SETCONFIGS_URL,
     API_SETHEATINGSYSTEM_URL,
     API_SETHOMEDATA_URL,
@@ -17,6 +18,7 @@ from ..const import (
     API_SWITCHHOMESCHEDULE_URL,
     DEVICE_TYPE_GATEWAY,
     MODE_MANUAL,
+    PID_PERIODS,
 )
 
 if TYPE_CHECKING:
@@ -526,6 +528,22 @@ class WriteEndpointsMixin:
 
         _LOGGER.debug("Setting heating algorithm=%s for device %s", algorithm, device_id)
         return await self._api_request(API_CHANGEHEATINGALGO_URL, data)
+
+    async def set_pid_period(self, device_id: str, minutes: int) -> dict[str, Any]:
+        """Set the period of the PID heating algorithm.
+
+        Args:
+            device_id: The gateway device ID.
+            minutes: Period in minutes (2 to 7). The API takes a code instead.
+
+        Returns:
+            The API response.
+        """
+        codes = {value: code for code, value in PID_PERIODS.items()}
+        data = {"device_id": device_id, "period": codes[minutes]}
+
+        _LOGGER.debug("Setting PID period=%s min for device %s", minutes, device_id)
+        return await self._api_request(API_CHANGEPIDPERIOD_URL, data)
 
     async def set_hysteresis(
         self,
