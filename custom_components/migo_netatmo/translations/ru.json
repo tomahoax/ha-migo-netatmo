@@ -96,6 +96,11 @@
     }
   },
   "entity": {
+    "calendar": {
+      "programme": {
+        "name": "Расписание отопления"
+      }
+    },
     "binary_sensor": {
       "boiler_status": {
         "name": "Состояние котла"

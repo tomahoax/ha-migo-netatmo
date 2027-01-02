@@ -96,6 +96,11 @@
     }
   },
   "entity": {
+    "calendar": {
+      "programme": {
+        "name": "Programa de calefacción"
+      }
+    },
     "binary_sensor": {
       "boiler_status": {
         "name": "Estado caldera"

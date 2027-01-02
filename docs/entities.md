@@ -243,6 +243,14 @@ instead; see
 
 ---
 
+## Calendar
+
+| Entity ID Pattern | Name | Description |
+|-------------------|------|-------------|
+| `calendar.migo_{home}_heating_programme` | Heating Programme | The active heating schedule, one event per time slot with the profile name and temperature. Read-only. Repeats every week in Home Assistant's time zone. Only created for a home with one heating room and fixed times, and unavailable when the active schedule is not like that |
+
+---
+
 ## Date/Time
 
 | Entity ID Pattern | Name | Description |

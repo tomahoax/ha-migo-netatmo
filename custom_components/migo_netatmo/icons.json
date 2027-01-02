@@ -1,5 +1,10 @@
 {
   "entity": {
+    "calendar": {
+      "programme": {
+        "default": "mdi:calendar-clock"
+      }
+    },
     "sensor": {
       "wifi_strength": {
         "default": "mdi:wifi"
