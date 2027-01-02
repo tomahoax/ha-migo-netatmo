@@ -127,6 +127,7 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 
 ### Date/Time
 
+- **Manual hold until** - when the manual temperature of a room ends and its schedule resumes. Empty when there is no manual hold. Pick another time, up to 12 hours ahead, to make the current hold shorter or longer without changing its temperature or the default duration
 - **Away until** - set a return date/time when leaving, matching the MiGo app's own option. Activates Away and sets the return time in one action; separate from the plain Away switch above, which stays indefinite. Reads back from the API, so it survives a Home Assistant restart and reflects a return time set directly in the MiGo app. Toggling the Away switch (either direction) clears it back to empty (server-side too) - Home Assistant's date/time picker has no clear option of its own
 
 ### Number Controls (Configuration)
@@ -152,6 +153,7 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 
 #### Thermostat Binary Sensors
 - Boiler status (running/idle)
+- **Preheating** - the thermostat is heating early to reach the next scheduled temperature on time (needs Heating anticipation)
 - Device reachable
 
 ### Select

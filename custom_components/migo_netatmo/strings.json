@@ -76,6 +76,12 @@
     }
   },
   "exceptions": {
+    "hold_out_of_range": {
+      "message": "Choose a time within the next 12 hours."
+    },
+    "no_manual_hold": {
+      "message": "The room has no manual hold to change. Set a temperature first."
+    },
     "unsupported_schedule": {
       "message": "Cannot read the active schedule. Check for a complete fixed timetable with one heating room and at most one hot water module."
     },
@@ -117,6 +123,9 @@
       "boiler_error_internal": {
         "name": "Internal boiler fault"
       },
+      "preheating": {
+        "name": "Preheating"
+      },
       "reachable": {
         "name": "Device reachable"
       },
@@ -147,6 +156,9 @@
       }
     },
     "datetime": {
+      "hold_until": {
+        "name": "Manual hold until"
+      },
       "away_until": {
         "name": "Away until"
       }

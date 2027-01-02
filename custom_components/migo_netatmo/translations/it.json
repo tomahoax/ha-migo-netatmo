@@ -76,6 +76,12 @@
     }
   },
   "exceptions": {
+    "hold_out_of_range": {
+      "message": "Scegli un orario nelle prossime 12 ore."
+    },
+    "no_manual_hold": {
+      "message": "La stanza non è in modalità manuale. Imposta prima una temperatura."
+    },
     "unsupported_schedule": {
       "message": "Impossibile leggere il programma attivo. Verifica che gli orari siano fissi e completi, con una sola stanza riscaldata e al massimo un modulo per l’acqua calda."
     },
@@ -117,6 +123,9 @@
       "boiler_error_internal": {
         "name": "Guasto interno della caldaia"
       },
+      "preheating": {
+        "name": "Preriscaldamento"
+      },
       "reachable": {
         "name": "Dispositivo raggiungibile"
       },
@@ -147,6 +156,9 @@
       }
     },
     "datetime": {
+      "hold_until": {
+        "name": "Modalità manuale fino a"
+      },
       "away_until": {
         "name": "Assente fino a"
       }

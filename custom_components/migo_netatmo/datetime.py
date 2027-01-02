@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, override
 
 from homeassistant.components.datetime import DateTimeEntity
@@ -12,8 +12,8 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import DEVICE_TYPE_GATEWAY, MODE_AWAY
-from .entity import MigoGatewayControlEntity
+from .const import DEVICE_TYPE_GATEWAY, DOMAIN, MANUAL_SETPOINT_DURATION_MAX, MODE_AWAY, MODE_MANUAL
+from .entity import MigoGatewayControlEntity, MigoRoomControlEntity
 from .entity_setup import register_dynamic_entities
 from .helpers import generate_unique_id, get_devices_by_type, get_home_id_or_raise, is_home_away
 
@@ -48,6 +48,82 @@ async def async_setup_entry(
             MigoAwayReturnDateTime(coordinator=coordinator, device_id=device_id, api=data.api)
         ],
     )
+
+    register_dynamic_entities(
+        entry,
+        coordinator,
+        async_add_entities,
+        get_current_ids=lambda: coordinator.rooms,
+        create_entities=lambda room_id: [MigoHoldUntilDateTime(coordinator=coordinator, room_id=room_id, api=data.api)],
+    )
+
+
+class MigoHoldUntilDateTime(MigoRoomControlEntity, DateTimeEntity):
+    """End of the manual hold in progress, empty when the room follows its schedule.
+
+    Setting a value moves the end of a running hold and keeps its temperature.
+    It never starts one: that needs a temperature, which the climate entity has.
+    """
+
+    _attr_translation_key = "hold_until"
+
+    def __init__(
+        self,
+        coordinator: MigoDataUpdateCoordinator,
+        room_id: str,
+        api: MigoApi,
+    ) -> None:
+        """Initialize the manual hold end entity."""
+        super().__init__(coordinator, room_id, api)
+        self._attr_unique_id = generate_unique_id("hold_until", room_id)
+
+    @property
+    def _cache_key(self) -> str:
+        """Return the cache key for this entity."""
+        return f"hold_until_{self._room_id}"
+
+    def _reported_end(self) -> int | None:
+        """Return the end of the hold the API reports, if it is still running."""
+        end = self._room_data.get("therm_setpoint_end_time")
+        if self._room_data.get("therm_setpoint_mode") != MODE_MANUAL or not end:
+            return None
+        return end if end > dt_util.utcnow().timestamp() else None
+
+    @property
+    @override
+    def native_value(self) -> datetime | None:
+        """Return the end of the hold, from the optimistic cache or the API."""
+        cached = self.coordinator.get_cached_value(self._cache_key)
+        end = self._reported_end() if cached is None else int(cached)
+        return None if end is None else datetime.fromtimestamp(end, tz=UTC)
+
+    @override
+    async def async_set_value(self, value: datetime) -> None:
+        """Move the end of the running hold."""
+        aware_value = dt_util.as_utc(value)
+        remaining = aware_value - dt_util.utcnow()
+        if not timedelta(0) < remaining <= timedelta(minutes=MANUAL_SETPOINT_DURATION_MAX):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="hold_out_of_range")
+
+        # The API needs the temperature again with the new end. Read the room
+        # first, or a target changed since the last poll would be undone.
+        await self.coordinator.async_refresh()
+        temperature = self._room_data.get("therm_setpoint_temperature")
+        if not self.coordinator.last_update_success or self._reported_end() is None or temperature is None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_manual_hold")
+
+        end_time = int(aware_value.timestamp())
+        _LOGGER.debug("Moving the end of the hold in room %s to %s", self._room_id, aware_value)
+        await self._call_api_optimistically(
+            self._api.set_room_state,
+            cache_key=self._cache_key,
+            optimistic_value=end_time,
+            home_id=get_home_id_or_raise(self._room_data, "room", self._room_id),
+            room_id=self._room_id,
+            mode=MODE_MANUAL,
+            temp=temperature,
+            end_time=end_time,
+        )
 
 
 class MigoAwayReturnDateTime(MigoGatewayControlEntity, DateTimeEntity):
