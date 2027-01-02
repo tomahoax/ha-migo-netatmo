@@ -39,7 +39,7 @@ from .entity import (
 )
 from .entity_mixin import _MigoCachedValueMixin
 from .entity_setup import register_dynamic_entities
-from .helpers import generate_unique_id, get_devices_by_type, get_home_id_or_raise
+from .helpers import generate_unique_id, get_devices_by_type, get_heating_algorithm, get_home_id_or_raise
 from .models import ModuleData
 
 if TYPE_CHECKING:
@@ -313,9 +313,22 @@ class _MigoGatewaySettingNumber(_MigoCachedValueMixin, MigoThermostatHomeControl
     `native_value` is None (unknown).
     """
 
+    _device_id: str
+
     if TYPE_CHECKING:
 
         def _native_value_fallback(self) -> float | None: ...
+
+    @property
+    def _device_data(self) -> ModuleData:
+        """Get current gateway device data."""
+        return self.coordinator.devices.get(self._device_id, {})
+
+    @property
+    @override
+    def available(self) -> bool:
+        """Return False when the gateway is no longer reported by the API."""
+        return super().available and self._device_id in self.coordinator.devices
 
     @override
     async def async_added_to_hass(self) -> None:
@@ -372,12 +385,7 @@ class MigoHysteresisNumber(_MigoGatewaySettingNumber):
         The threshold is inactive there, and writing it would switch the
         gateway back to the hysteresis algorithm.
         """
-        return super().available and self._device_data.get("therm_heating_algorithm") != HEATING_ALGO_PID
-
-    @property
-    def _device_data(self) -> ModuleData:
-        """Get current gateway device data."""
-        return self.coordinator.devices.get(self._device_id, {})
+        return super().available and get_heating_algorithm(self.coordinator, self._device_id) != HEATING_ALGO_PID
 
     @property
     @override
@@ -448,11 +456,6 @@ class MigoHeatingCurveNumber(_MigoGatewaySettingNumber):
         super().__init__(coordinator, home_id, api)
         self._device_id = device_id  # Gateway device ID for API calls
         self._attr_unique_id = generate_unique_id("heating_curve", device_id)
-
-    @property
-    def _device_data(self) -> ModuleData:
-        """Get current gateway device data."""
-        return self.coordinator.devices.get(self._device_id, {})
 
     @property
     @override

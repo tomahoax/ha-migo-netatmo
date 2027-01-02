@@ -8,7 +8,7 @@ import pytest
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from custom_components.migo_netatmo.api import MigoApiError, MigoAuthError
+from custom_components.migo_netatmo.api import MigoApiError, MigoAuthError, MigoConnectionError
 from custom_components.migo_netatmo.coordinator import MigoDataUpdateCoordinator
 from custom_components.migo_netatmo.number import MigoHeatingCurveNumber, MigoHysteresisNumber
 
@@ -61,6 +61,54 @@ async def test_failed_refresh_keeps_data_and_cache(coordinator, homes_data_respo
     assert coordinator.devices is devices
     assert coordinator.devices["gateway_001"]["heating_curve"] == 13
     assert coordinator.get_cached_value("heating_curve_gateway_001") == 2.2
+
+
+@pytest.mark.parametrize("call", ["get_home_status", "get_configs"])
+async def test_connection_loss_midway_keeps_previous_data(coordinator, mock_api, call):
+    """A timeout after homesdata fails the refresh instead of publishing rooms without live data."""
+    await coordinator._async_update_data()
+    rooms = coordinator.rooms
+    getattr(mock_api, call).side_effect = MigoConnectionError("timeout")
+
+    with pytest.raises(UpdateFailed):
+        await coordinator._async_update_data()
+
+    assert coordinator.rooms is rooms
+
+
+async def test_value_written_during_refresh_is_kept(coordinator, homes_data_response, mock_api):
+    """A refresh that read homesdata before a write does not bring the old value back."""
+    home = homes_data_response["body"]["homes"][0]
+    home["modules"][0]["heating_curve_slope"] = 13
+    curve = MigoHeatingCurveNumber(coordinator, home["id"], "gateway_001", mock_api)
+    status = mock_api.get_home_status.return_value
+
+    async def write_meanwhile(_home_id):
+        coordinator.set_cached_value("heating_curve_gateway_001", 1.5)
+        return status
+
+    mock_api.get_home_status.side_effect = write_meanwhile
+    await coordinator._async_update_data()
+    assert curve.native_value == 1.5
+
+    # The next refresh started after the write: the gateway has authority again.
+    mock_api.get_home_status.side_effect = None
+    home["modules"][0]["heating_curve_slope"] = 16
+    await coordinator._async_update_data()
+    assert curve.native_value == 1.6
+
+
+async def test_gateway_settings_unavailable_once_gateway_is_gone(coordinator, mock_api):
+    """A replaced gateway no longer offers its settings, even if its home remains."""
+    await coordinator._async_update_data()
+    home_id = next(iter(coordinator.homes))
+    numbers = [
+        cls(coordinator, home_id, "gateway_001", mock_api) for cls in (MigoHeatingCurveNumber, MigoHysteresisNumber)
+    ]
+    assert all(number.available for number in numbers)
+
+    del coordinator.devices["gateway_001"]
+    assert not any(number.available for number in numbers)
 
 
 class TestMigoDataUpdateCoordinator:

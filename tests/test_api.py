@@ -232,6 +232,23 @@ class TestMigoApiTokenRefresh:
         assert api._access_token == "test_access_token"
 
     @pytest.mark.asyncio
+    async def test_refresh_invalid_json_falls_back_to_authenticate(self, token_response) -> None:
+        """A 200 page that is not JSON triggers a full re-authentication."""
+        page = _create_mock_response(status=200)
+        page.json = AsyncMock(side_effect=ValueError("not JSON"))
+        mock_session = MagicMock()
+        mock_session.closed = False
+        mock_session.post.side_effect = [
+            _response_as_context_manager(page),
+            _response_as_context_manager(_create_mock_response(status=200, json_data=token_response)),
+        ]
+        api = self._make_api(mock_session)
+        api._refresh_token = "existing_refresh_token"
+
+        assert await api.refresh_access_token() is True
+        assert mock_session.post.call_count == 2
+
+    @pytest.mark.asyncio
     async def test_refresh_connection_error_falls_back_to_authenticate(self, token_response) -> None:
         """A network error during refresh triggers a full re-authentication."""
         mock_session = MagicMock()

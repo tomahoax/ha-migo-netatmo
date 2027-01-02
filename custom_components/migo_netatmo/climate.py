@@ -385,6 +385,33 @@ class MigoClimate(MigoRoomControlEntity, ClimateEntity):
             mode=MODE_HOME,
         )
 
+    async def _write_heating_setpoint(self, *, home_id: str, **kwargs: Any) -> None:
+        """Let the home heat again, then write this room's manual setpoint.
+
+        `set_temperature` alone leaves a `temperature_control_mode` of
+        "cooling" (left by a prior DHW-only selection) untouched, so the
+        boiler would stay unable to heat anywhere in the home even though the
+        setpoint was written and shown as active. The reset is sent
+        unconditionally: `coordinator.homes` can lag a DHW-only write by the
+        debounce window, and "heating" when already "heating" is a harmless
+        no-op.
+
+        If the setpoint then fails, a home known to be in DHW-only is put back
+        there, best effort, so that a failed call does not turn heating on.
+
+        Passed as the API method of `_call_api_optimistically`, so the new
+        values show before the first request and roll back if either one fails.
+        """
+        was_dhw_only = self.coordinator.homes.get(home_id, {}).get("temperature_control_mode") == "cooling"
+        await self._api.set_temperature_control_mode(home_id=home_id, mode="heating")
+        try:
+            await self._api.set_temperature(home_id=home_id, **kwargs)
+        except Exception:
+            if was_dhw_only:
+                with contextlib.suppress(Exception):
+                    await self._api.set_temperature_control_mode(home_id=home_id, mode="cooling")
+            raise
+
     @override
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set new target temperature."""
@@ -395,20 +422,8 @@ class MigoClimate(MigoRoomControlEntity, ClimateEntity):
         home_id = get_home_id_or_raise(self._room_data, "room", self._room_id)
 
         _LOGGER.debug("Setting room %s temperature to %s°C", self._room_id, temperature)
-        # Same reset as the Heat and Boost branches of async_set_hvac_mode and
-        # async_set_preset_mode: set_temperature alone leaves a
-        # temperature_control_mode of "cooling" (left by a prior DHW-only
-        # selection) untouched, so the boiler would stay unable to heat even
-        # though this manual setpoint was written. Sent unconditionally, since
-        # `coordinator.homes` can lag a DHW-only write by the debounce window;
-        # "heating" when already "heating" is a harmless no-op.
-        await self._call_api(
-            self._api.set_temperature_control_mode,
-            home_id=home_id,
-            mode="heating",
-        )
         await self._call_api_optimistically(
-            self._api.set_temperature,
+            self._write_heating_setpoint,
             cache_key=self._target_temperature_cache_key,
             optimistic_value=temperature,
             # set_temperature always switches the room to manual mode
@@ -444,30 +459,12 @@ class MigoClimate(MigoRoomControlEntity, ClimateEntity):
                 temperature,
                 duration,
             )
-            # Unlike Auto/Normal/Frost guard/Away, which all write through
-            # set_home_therm_mode (always resetting temperature_control_mode
-            # back to "heating" as part of the same call), this branch only
-            # ever called set_temperature - a value left over from a prior
-            # DHW-only selection kept the boiler unable to heat anywhere in
-            # the home even though this room's manual override was written
-            # and shown as active. Sent unconditionally, not gated on a raw
-            # read of home_data showing "cooling" first: same staleness gap
-            # as _clear_room_override/_write_dhw_only's home-level clear -
-            # `coordinator.homes` can still show the pre-write value for up
-            # to the debounce window right after a DHW-only write, so a
-            # rapid DHW-only-then-Heat could otherwise skip this reset.
-            # Sending "heating" when already "heating" is a harmless no-op.
-            await self._call_api(
-                self._api.set_temperature_control_mode,
-                home_id=home_id,
-                mode="heating",
-            )
             # Mirrors preset_mode's own Boost detection (manual at/near max
             # temperature) so the preset button doesn't lag behind the mode
             # wheel after this write.
             preset_value = PRESET_BOOST if temperature >= TEMP_MAX - 0.5 else None
             await self._call_api_optimistically(
-                self._api.set_temperature,
+                self._write_heating_setpoint,
                 cache_key=self._hvac_mode_cache_key,
                 optimistic_value=HVACMode.HEAT.value,
                 secondary_cache_key=self._preset_mode_cache_key,
@@ -613,19 +610,8 @@ class MigoClimate(MigoRoomControlEntity, ClimateEntity):
                 TEMP_MAX,
                 DEFAULT_BOOST_DURATION,
             )
-            # Same gap as async_set_hvac_mode's Heat branch: unlike
-            # Auto/Normal/Frost guard/Away, this only ever called
-            # set_temperature, so a value left over from a prior DHW-only
-            # selection kept the boiler unable to heat anywhere in the home.
-            # Sent unconditionally rather than gated on a raw read, for the
-            # same staleness reason documented on the Heat branch.
-            await self._call_api(
-                self._api.set_temperature_control_mode,
-                home_id=home_id,
-                mode="heating",
-            )
             await self._call_api_optimistically(
-                self._api.set_temperature,
+                self._write_heating_setpoint,
                 cache_key=self._preset_mode_cache_key,
                 optimistic_value=preset_mode,
                 secondary_cache_key=self._hvac_mode_cache_key,

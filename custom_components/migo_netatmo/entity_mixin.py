@@ -107,13 +107,10 @@ class MigoApiControlMixin:
         restored before the exception propagates.
 
         `clear_cache_on_success` defaults to True, matching every existing
-        caller. Pass False for a value the API never echoes back on any read
-        endpoint (see `MigoHeatingCurveNumber`/`MigoHysteresisNumber` in
-        number.py): clearing the cache for one of those does not let "API
-        data regain authority" the way the docstring above describes for
-        everyone else - there is no API data for it - it instead makes
-        `native_value` fall through to a hardcoded default, silently
-        discarding the value that was just written and confirmed to succeed.
+        caller. Pass False for a setting that only some gateways report (the
+        heating curve, the hysteresis, the heating algorithm): the coordinator
+        clears the entry itself once a refresh started after the write reports
+        the setting, and keeps it for a gateway that never does.
 
         `secondary_cache_key`/`secondary_optimistic_value`, if given, get the
         exact same set-before-call, roll-back-on-failure, clear-on-success
@@ -165,8 +162,8 @@ class MigoApiControlMixin:
                 write above, before the API call.
             clear_cache_on_success: Whether to clear `cache_key` (and
                 `secondary_cache_key`) once the call succeeds and a refresh
-                has been requested. Defaults to True; pass False for a value
-                the API never echoes back on any read endpoint.
+                has been requested. Defaults to True; pass False for a
+                setting the coordinator clears itself (see above).
             secondary_cache_key: Optional second coordinator cache key that
                 gets the same set/roll-back/clear treatment as `cache_key`.
             secondary_optimistic_value: The value to show immediately for
@@ -213,6 +210,12 @@ class MigoApiControlMixin:
                 self.coordinator.async_update_listeners()
             raise
 
+        if not clear_cache_on_success:
+            # Stored again now that the API has applied it: a refresh that read
+            # homesdata while the call was in flight must not discard it.
+            self.coordinator.set_cached_value(cache_key, optimistic_value)
+            if secondary_cache_key is not None:
+                self.coordinator.set_cached_value(secondary_cache_key, secondary_optimistic_value)
         await self.coordinator.async_request_refresh()
         if clear_cache_on_success:
             self.coordinator.clear_cached_value(cache_key)

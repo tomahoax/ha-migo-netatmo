@@ -20,11 +20,11 @@ Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this rele
 - A Netatmo outage (HTTP 5xx or 429 on sign-in) no longer starts a re-authentication flow: the integration retries later instead. Only a rejection of the credentials (HTTP 400, 401 or 403) asks for a new password (#40).
 - A request timeout during sign-in or a refresh is now handled as a connection error, and a response that is not valid JSON no longer escapes as an unhandled error (#40).
 - Reconfiguring the account now checks the new password against the custom client ID and secret you saved, instead of the default ones (#42).
-- A failed refresh no longer leaves entities with partial or empty data: the previous data is kept until a refresh fully succeeds (#41).
+- A failed refresh no longer leaves entities with partial or empty data: the previous data is kept until a refresh fully succeeds (#41). This includes a connection lost after the first request.
 - Entities whose room, device or home is no longer reported by the MiGO account now show as unavailable instead of keeping their last state (#41).
 - Climate: use Home Assistant's `native_*` temperature API (`native_temperature_unit`, `native_current_temperature`, `native_target_temperature`), fixing the deprecation warnings raised since Home Assistant 2026.11 (removal in 2027.11). Still compatible with 2026.9.2 (issue #45, #39).
 - Device info no longer uses the dict-style access deprecated in Home Assistant 2026.12 (stops working in 2027.12) (issue #48, #49).
-- Setting a target temperature from the climate card now also switches the boiler back to heating, as the Heat and Boost modes already did. Before, a temperature set right after Hot water only left the boiler unable to heat (#43).
+- Setting a target temperature from the climate card now also switches the boiler back to heating, as the Heat and Boost modes already did. Before, a temperature set right after Hot water only left the boiler unable to heat (#43). If the temperature cannot be set, a home in Hot water only stays in that mode. The same applies to Heat and Boost.
 
 ### Documentation
 - The README explains how to build a weekly programme with Velair or Versatile Thermostat.

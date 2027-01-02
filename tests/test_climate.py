@@ -558,6 +558,31 @@ class TestClimateErrorSurfacing:
         climate.coordinator.async_request_refresh.assert_not_called()
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(("mode", "expected"), [("cooling", ["heating", "cooling"]), ("heating", ["heating"])])
+    async def test_failed_setpoint_restores_dhw_only(self, climate, mock_coordinator, mode, expected):
+        """A setpoint that fails does not leave heating enabled in a home set to hot water only."""
+        home_id = mock_coordinator.rooms["room_456"]["home_id"]
+        mock_coordinator.homes[home_id]["temperature_control_mode"] = mode
+        climate._api.set_temperature.side_effect = MigoApiError("boom")
+
+        with pytest.raises(HomeAssistantError):
+            await climate.async_set_temperature(temperature=21.0)
+
+        sent = [call.kwargs["mode"] for call in climate._api.set_temperature_control_mode.await_args_list]
+        assert sent == expected
+
+    @pytest.mark.asyncio
+    async def test_target_is_written_before_any_request(self, climate, mock_coordinator):
+        """The new target shows at once, and the first request failing still raises."""
+        climate._api.set_temperature_control_mode.side_effect = MigoApiError("boom")
+
+        with pytest.raises(HomeAssistantError):
+            await climate.async_set_temperature(temperature=21.0)
+
+        assert 21.0 in [call.args[1] for call in mock_coordinator.set_cached_value.call_args_list]
+        climate._api.set_temperature.assert_not_awaited()
+
+    @pytest.mark.asyncio
     async def test_auth_error_raises_home_assistant_error(self, climate):
         """Test an auth failure raises a translated HomeAssistantError."""
         climate._api.set_home_therm_mode.side_effect = MigoAuthError("expired")

@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import MigoApi, MigoApiError, MigoAuthError
+from .api import MigoApi, MigoApiError, MigoAuthError, MigoConnectionError
 from .const import (
     CONF_UPDATE_INTERVAL,
     DEFAULT_UPDATE_INTERVAL,
@@ -120,6 +120,10 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         # covers climate.py's hvac_mode/preset_mode (HVACMode/preset string
         # values), which have no single numeric/bool representation.
         self._config_cache: dict[str, bool | int | float | str] = {}
+        # Order of the cache writes, so that a refresh can tell the values
+        # written after it asked for homesdata from the older ones.
+        self._cache_sequence = 0
+        self._cache_written: dict[str, int] = {}
 
     @override
     async def _async_update_data(self) -> CoordinatorData:
@@ -134,6 +138,7 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             UpdateFailed: If there's an error fetching data.
         """
         _LOGGER.debug("Starting MiGO data refresh")
+        cache_sequence = self._cache_sequence
 
         try:
             data = await self.api.get_homes_data()
@@ -169,12 +174,17 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             self.devices = new_devices
 
             # An optimistic write must not mask later app edits. Keep the
-            # fallback for each setting until that gateway reports it.
+            # fallback for each setting until that gateway reports it. A value
+            # written during this refresh is kept too: homesdata may have been
+            # read before the write.
             for module_id, device in self.devices.items():
-                if device.get("heating_curve") is not None:
-                    self.clear_cached_value(f"heating_curve_{module_id}")
-                if device.get("simple_heating_algo_deadband") is not None:
-                    self.clear_cached_value(f"hysteresis_{module_id}")
+                for key, reported in (
+                    (f"heating_curve_{module_id}", device.get("heating_curve")),
+                    (f"hysteresis_{module_id}", device.get("simple_heating_algo_deadband")),
+                    (f"heating_algorithm_{module_id}", device.get("therm_heating_algorithm")),
+                ):
+                    if reported is not None and self._cache_written.get(key, 0) <= cache_sequence:
+                        self.clear_cached_value(key)
 
             _LOGGER.debug(
                 "MiGO data refresh complete: %d homes, %d rooms, %d devices",
@@ -280,8 +290,9 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 if module_id:
                     module_status[module_id] = module
 
-        except MigoAuthError:
-            # Must reach _async_update_data to trigger reauth
+        except MigoAuthError, MigoConnectionError:
+            # Must reach _async_update_data: to trigger reauth, or to fail the
+            # refresh and keep the previous data instead of publishing none.
             raise
         except MigoApiError as err:
             _LOGGER.warning("Failed to get status for home %s: %s", home_id, err)
@@ -323,8 +334,8 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                         redact(module),
                     )
 
-        except MigoAuthError:
-            # Must reach _async_update_data to trigger reauth
+        except MigoAuthError, MigoConnectionError:
+            # Same as in _fetch_home_status
             raise
         except MigoApiError as err:
             _LOGGER.debug("Failed to get configs for home %s: %s", home_id, err)
@@ -581,6 +592,8 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             value: The value to cache.
         """
         self._config_cache[key] = value
+        self._cache_sequence += 1
+        self._cache_written[key] = self._cache_sequence
 
     def get_cached_value(
         self, key: str, default: bool | int | float | str | None = None
@@ -608,3 +621,4 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             key: Cache key to remove.
         """
         self._config_cache.pop(key, None)
+        self._cache_written.pop(key, None)

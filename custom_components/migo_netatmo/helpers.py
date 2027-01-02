@@ -164,6 +164,18 @@ def get_rooms_for_home(
     return [room for room in coordinator.rooms.values() if room.get("home_id") == home_id]
 
 
+def get_heating_algorithm(coordinator: MigoDataUpdateCoordinator, device_id: str) -> str | None:
+    """Return the heating algorithm of a gateway, or None when it is not reported.
+
+    Reads the optimistic cache `select.MigoHeatingAlgorithmSelect` writes
+    first, so the hysteresis number follows a selection at once.
+    """
+    cached = coordinator.get_cached_value(f"heating_algorithm_{device_id}")
+    if cached is not None:
+        return str(cached)
+    return coordinator.devices.get(device_id, {}).get("therm_heating_algorithm")
+
+
 def is_home_away(
     coordinator: MigoDataUpdateCoordinator,
     device_id: str,

@@ -174,7 +174,7 @@ class TestMigoHysteresisNumber:
         await entity.async_set_native_value(0.42)
 
         entity._api.set_hysteresis.assert_awaited_once_with(device_id="gateway_001", hysteresis=0.4)
-        mock_coordinator.set_cached_value.assert_called_once_with("hysteresis_gateway_001", 0.4)
+        mock_coordinator.set_cached_value.assert_called_with("hysteresis_gateway_001", 0.4)
         mock_coordinator.async_request_refresh.assert_awaited_once()
 
 
@@ -207,7 +207,7 @@ class TestMigoHeatingCurveNumber:
         await entity.async_set_native_value(1.73)
 
         entity._api.set_heating_curve.assert_awaited_once_with(device_id="gateway_001", slope=1.7)
-        mock_coordinator.set_cached_value.assert_called_once_with("heating_curve_gateway_001", 1.7)
+        mock_coordinator.set_cached_value.assert_called_with("heating_curve_gateway_001", 1.7)
         mock_coordinator.async_request_refresh.assert_awaited_once()
 
 

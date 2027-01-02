@@ -13,9 +13,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DEVICE_TYPE_GATEWAY, DOMAIN, HEATING_ALGORITHMS, SCHEDULE_TYPE_THERM
 from .entity import MigoGatewayControlEntity, MigoHomeControlEntity
-from .entity_mixin import _MigoCachedValueMixin
 from .entity_setup import register_dynamic_entities
-from .helpers import generate_unique_id, get_devices_by_type
+from .helpers import generate_unique_id, get_devices_by_type, get_heating_algorithm
 
 if TYPE_CHECKING:
     from . import MigoConfigEntry
@@ -141,7 +140,7 @@ class MigoScheduleSelect(MigoHomeControlEntity, SelectEntity):
         _LOGGER.debug("Schedule switched to %s for home %s", option, self._home_id)
 
 
-class MigoHeatingAlgorithmSelect(_MigoCachedValueMixin, MigoGatewayControlEntity, SelectEntity):
+class MigoHeatingAlgorithmSelect(MigoGatewayControlEntity, SelectEntity):
     """MiGO heating algorithm select entity."""
 
     _attr_entity_category = EntityCategory.CONFIG
@@ -160,15 +159,9 @@ class MigoHeatingAlgorithmSelect(_MigoCachedValueMixin, MigoGatewayControlEntity
 
     @property
     @override
-    def _cache_key(self) -> str:
-        """Return the cache key for this entity."""
-        return f"heating_algorithm_{self._device_id}"
-
-    @property
-    @override
     def current_option(self) -> str | None:
         """Return the algorithm reported by the gateway."""
-        algorithm = self._resolve_cached_value(lambda: self._device_data.get("therm_heating_algorithm"))
+        algorithm = get_heating_algorithm(self.coordinator, self._device_id)
         return algorithm if algorithm in HEATING_ALGORITHMS else None
 
     @override
@@ -176,8 +169,13 @@ class MigoHeatingAlgorithmSelect(_MigoCachedValueMixin, MigoGatewayControlEntity
         """Change the heating algorithm."""
         await self._call_api_optimistically(
             self._api.set_heating_algorithm,
-            cache_key=self._cache_key,
+            cache_key=f"heating_algorithm_{self._device_id}",
             optimistic_value=option,
+            # The availability of the hysteresis number depends on it.
+            on_optimistic=self.coordinator.async_update_listeners,
+            # Kept until a later refresh reports the algorithm, so that number
+            # does not read the old one while the refresh is debounced.
+            clear_cache_on_success=False,
             device_id=self._device_id,
             algorithm=option,
         )

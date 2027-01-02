@@ -17,7 +17,7 @@ from ..const import (
 )
 from ..models import TokenResponse
 from ..redact import mask_email
-from .exceptions import MigoAuthError, MigoConnectionError
+from .exceptions import MigoApiError, MigoAuthError, MigoConnectionError
 from .transport import _as_json_object, _read_json
 
 _LOGGER = logging.getLogger(__name__)
@@ -165,7 +165,11 @@ class AuthMixin:
                     )
                     return await self.authenticate()
 
-                result = cast(TokenResponse, _as_json_object(await _read_json(response)))
+                try:
+                    result = cast(TokenResponse, _as_json_object(await _read_json(response)))
+                except MigoApiError as err:
+                    _LOGGER.warning("Unusable token refresh response: %s, re-authenticating", err)
+                    return await self.authenticate()
                 self._store_tokens(result, preserve_refresh=True)
 
                 _LOGGER.debug("Token refreshed successfully")
