@@ -146,6 +146,13 @@
       }
     },
     "select": {
+      "heating_algorithm": {
+        "name": "Algoritmo di riscaldamento",
+        "state": {
+          "simple_algo": "Semplice (isteresi)",
+          "pid_algo": "Avanzato (PID)"
+        }
+      },
       "schedule": {
         "name": "Programma attivo"
       }

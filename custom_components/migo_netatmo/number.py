@@ -18,6 +18,7 @@ from .const import (
     DHW_TEMP_MAX,
     DHW_TEMP_MIN,
     DHW_TEMP_STEP,
+    HEATING_ALGO_PID,
     HEATING_CURVE_MAX,
     HEATING_CURVE_MIN,
     HEATING_CURVE_STEP,
@@ -362,6 +363,16 @@ class MigoHysteresisNumber(_MigoGatewaySettingNumber):
         super().__init__(coordinator, home_id, api)
         self._device_id = device_id  # Gateway device ID for API calls
         self._attr_unique_id = generate_unique_id("hysteresis", device_id)
+
+    @property
+    @override
+    def available(self) -> bool:
+        """Unavailable with the advanced algorithm.
+
+        The threshold is inactive there, and writing it would switch the
+        gateway back to the hysteresis algorithm.
+        """
+        return super().available and self._device_data.get("therm_heating_algorithm") != HEATING_ALGO_PID
 
     @property
     def _device_data(self) -> ModuleData:

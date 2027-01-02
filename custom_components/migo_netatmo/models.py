@@ -159,6 +159,8 @@ class ModuleConfig(TypedDict):
 
     # Gateway specific, type NAVaillant
     subtype: NotRequired[str]  # "NAEbusSdbg"
+    # Only returned when homesdata is called with detailed_config
+    therm_heating_algorithm: NotRequired[str]  # "simple_algo" or "pid_algo"
     oem_serial: NotRequired[str]
     dhw_control: NotRequired[str]  # "instantaneous"
     heating_curve_slope: NotRequired[int]
@@ -237,6 +239,7 @@ class ModuleData(TypedDict):
     subtype: NotRequired[str]
     oem_serial: NotRequired[str]
     dhw_control: NotRequired[str]
+    therm_heating_algorithm: NotRequired[str]
     wifi_strength: NotRequired[int]
     hardware_version: NotRequired[int]
     boiler_id: NotRequired[str]

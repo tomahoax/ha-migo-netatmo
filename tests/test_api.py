@@ -746,6 +746,25 @@ class TestMigoApiControlMethods:
             },
         )
 
+    @pytest.mark.parametrize("algorithm", ["simple_algo", "pid_algo"])
+    async def test_set_heating_algorithm_keeps_threshold(self, algorithm) -> None:
+        """The algorithm is sent alone, so the stored threshold is untouched."""
+        api = self._make_api()
+
+        await api.set_heating_algorithm(device_id="gateway_001", algorithm=algorithm)
+
+        api._api_request.assert_awaited_once_with(
+            API_CHANGEHEATINGALGO_URL, {"device_id": "gateway_001", "algo_type": algorithm}
+        )
+
+    async def test_homesdata_requests_detailed_config(self) -> None:
+        """homesdata only reports the heating algorithm with detailed_config."""
+        api = self._make_api()
+
+        await api.get_homes_data()
+
+        assert api._api_request.await_args.args[1]["detailed_config"] is True
+
 
 class TestMigoApiSession:
     """Tests for API session management."""

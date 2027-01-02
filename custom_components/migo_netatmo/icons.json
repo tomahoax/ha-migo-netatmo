@@ -42,6 +42,9 @@
       }
     },
     "select": {
+      "heating_algorithm": {
+        "default": "mdi:thermostat-auto"
+      },
       "schedule": {
         "default": "mdi:calendar-clock"
       }
