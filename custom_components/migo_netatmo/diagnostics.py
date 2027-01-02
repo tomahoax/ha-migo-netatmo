@@ -2,14 +2,67 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+import re
+from typing import TYPE_CHECKING, Any, Final
 
+from .const import DEVICE_TYPE_GATEWAY, DEVICE_TYPE_THERMOSTAT
 from .redact import redact
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from . import MigoConfigEntry
+    from .coordinator import MigoDataUpdateCoordinator
+
+# MAC addresses and the backend's 24-digit object ids, for a field that is not
+# known here.
+_UNIQUE_ID: Final = re.compile(r"\b(?:(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}|[0-9a-f]{24})\b", re.IGNORECASE)
+_DEVICE_ALIASES: Final = {DEVICE_TYPE_GATEWAY: "gateway", DEVICE_TYPE_THERMOSTAT: "thermostat"}
+
+
+class _Aliases:
+    """Replaces the ids of an installation with aliases such as gateway_1.
+
+    The ids are unique and permanent, so they would link every file and message
+    from the same home. Numbers rather than hashes: a hashed MAC address is easy
+    to find again by trying them all.
+    """
+
+    def __init__(self, coordinator: MigoDataUpdateCoordinator) -> None:
+        """Name every id the coordinator knows."""
+        self._aliases: dict[str, str] = {}
+        self._counts: dict[str, int] = {}
+        for home_id, home in coordinator.homes.items():
+            self._add(home_id, "home")
+            for key in ("schedules", "therm_schedules"):
+                schedules: Any = home.get(key) or []
+                for schedule in schedules:
+                    self._add(schedule.get("id"), "schedule")
+        for room_id in coordinator.rooms:
+            self._add(room_id, "room")
+        for device_id, device in coordinator.devices.items():
+            self._add(device_id, _DEVICE_ALIASES.get(device.get("type", ""), "device"))
+
+    def _add(self, identifier: Any, kind: str) -> str:
+        """Return the alias of an id, creating it on first use."""
+        if not isinstance(identifier, str):
+            return ""
+        if identifier not in self._aliases:
+            self._counts[kind] = self._counts.get(kind, 0) + 1
+            self._aliases[identifier] = f"{kind}_{self._counts[kind]}"
+        return self._aliases[identifier]
+
+    def apply(self, value: Any) -> Any:
+        """Return a copy of value with the ids replaced, in keys and values."""
+        if isinstance(value, dict):
+            return {self.apply(key): self.apply(item) for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [self.apply(item) for item in value]
+        if isinstance(value, str):
+            if value in self._aliases:
+                return self._aliases[value]
+            return _UNIQUE_ID.sub(lambda match: self._add(match[0], "other"), value)
+        return value
 
 
 async def async_get_config_entry_diagnostics(
@@ -28,19 +81,20 @@ async def async_get_config_entry_diagnostics(
     false reassurance. Sharing one list with the logs is what stops that
     recurring.
 
-    Device, home, room and module ids are deliberately NOT redacted: a support
-    request is unactionable without them, and they identify neither the person
-    nor the place.
+    Ids become aliases, the same ones throughout the file, so the links between
+    homes, rooms, devices and schedules can still be followed.
     """
     coordinator = entry.runtime_data.coordinator
 
-    return {
+    data = {
         "entry": {
-            "data": redact(dict(entry.data)),
+            "data": dict(entry.data),
             "options": dict(entry.options),
         },
-        "homes": redact(coordinator.homes),
-        "rooms": redact(coordinator.rooms),
-        "devices": redact(coordinator.devices),
-        "consumption": redact(coordinator.consumption),
+        "homes": coordinator.homes,
+        "rooms": coordinator.rooms,
+        "devices": coordinator.devices,
+        "consumption": coordinator.consumption,
     }
+    result: dict[str, Any] = _Aliases(coordinator).apply(redact(data))
+    return result

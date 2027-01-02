@@ -121,6 +121,18 @@ class TestRedact:
         assert result["body"]["homes"][0]["id"] == "home_123"
         assert result["body"]["homes"][0]["modules"][0]["id"] == "gateway_001"
 
+    def test_email_in_any_text(self) -> None:
+        """An email is replaced in a field that is not on the list."""
+        assert redact({"message": ["to someone@example.com"]}) == {"message": [f"to {REDACTED}"]}
+
+    def test_capability_names_are_kept(self) -> None:
+        """A capability name is a technical term, unlike the name next to it."""
+        value = {"name": "Home", "capabilities": [{"name": "automatism", "available": True}, None]}
+        assert redact(value) == {
+            "name": REDACTED,
+            "capabilities": [{"name": "automatism", "available": True}, None],
+        }
+
 
 class TestSensitiveKeys:
     """Tests for the key list itself."""

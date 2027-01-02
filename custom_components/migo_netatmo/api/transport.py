@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from typing import TYPE_CHECKING, Any, Final
 
 import aiohttp
 
-from ..redact import REDACTED, redact
+from ..redact import redact, redact_text
 from .exceptions import MigoApiError, MigoConnectionError
 
 _LOGGER = logging.getLogger(__name__)
@@ -17,7 +16,6 @@ _LOGGER = logging.getLogger(__name__)
 # Server error bodies reach a user-facing notification and shared logs, so they
 # are redacted and truncated. The full text only goes to the raw logger below.
 ERROR_BODY_MAX_LENGTH: Final = 200
-_EMAIL: Final = re.compile(r"[^\s@\"'<>:,;=]{1,64}@[^\s@\"'<>:,;=]{1,255}")
 
 # Opt-in channel for unredacted payloads. A child logger inherits its parent's
 # level, so checking the EFFECTIVE level here would defeat the whole point: it
@@ -116,8 +114,7 @@ def _summarise_error_body(body: str) -> str:
         if redacted != payload:
             body = json.dumps(redacted, ensure_ascii=False)
     # Also inside a message, or in a body that is not JSON.
-    body = _EMAIL.sub(REDACTED, body)
-    collapsed = " ".join(body.split())
+    collapsed = " ".join(redact_text(body).split())
     if len(collapsed) <= ERROR_BODY_MAX_LENGTH:
         return collapsed
     return collapsed[:ERROR_BODY_MAX_LENGTH] + "..."

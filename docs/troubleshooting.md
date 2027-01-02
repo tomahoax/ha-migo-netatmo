@@ -119,8 +119,9 @@ Debug logs show the full structure of what the API returns, with personal data
 replaced by `**REDACTED**`. What gets replaced: your account email, your home's
 GPS coordinates, city and country, the home invitation code, hardware serial
 numbers, and the names of your homes, rooms and schedules. What is kept, because
-it is what makes a bug report actionable and it identifies neither you nor your
-home: device, home, room and module IDs, device types, and every measurement.
+it makes a bug report actionable: device, home, room and module IDs, device types,
+and every measurement. The IDs do not contain your name or address, but they are
+unique to your installation, and the gateway and thermostat IDs are MAC addresses.
 
 The integration never logs your password or tokens, at any level.
 
@@ -175,5 +176,8 @@ If you can't resolve the issue:
    - Relevant logs. Debug logs from the integration are redacted, but
      Home Assistant can add your account email: search for it and remove it.
      If you enabled the raw logger above, do not share those lines
-   - A downloaded diagnostics file, which is also redacted
+   - A downloaded diagnostics file. Personal data is redacted and ids are replaced
+     with aliases such as `gateway_1`. It still contains your weekly schedule, your
+     latest daily consumption and, added by Home Assistant, your time zone and the
+     list of your custom integrations. Read it before you post it
    - Steps to reproduce

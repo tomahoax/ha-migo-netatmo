@@ -33,6 +33,7 @@ Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this rele
 - Sign-in no longer follows redirects. Before, a faulty or compromised Netatmo server could have sent your MiGO password on to another address. This has never been observed.
 - Error messages from the API are redacted before they are logged or shown, and debug logs no longer contain schedule or device names.
 - When adding the account fails, the form no longer sends your password back to the browser.
+- Diagnostics downloads replace the IDs of your home and devices, including MAC addresses, with aliases such as `gateway_1`.
 
 ### Documentation
 - The README explains how to build a weekly programme with Velair or Versatile Thermostat.

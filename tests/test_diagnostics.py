@@ -13,6 +13,7 @@ public issue. This test is that promise.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -59,7 +60,7 @@ async def test_specific_fields_that_leaked_are_redacted(
     """
     diagnostics = await async_get_config_entry_diagnostics(hass, init_integration)
 
-    home = diagnostics["homes"]["home_123"]
+    home = diagnostics["homes"]["home_1"]
     assert home["coordinates"] == REDACTED
     assert home["city"] == REDACTED
     assert home["invitation_code"] == REDACTED
@@ -69,27 +70,45 @@ async def test_specific_fields_that_leaked_are_redacted(
     assert diagnostics["entry"]["data"]["password"] == REDACTED
 
     # Nested inside a list, two levels down.
-    assert diagnostics["homes"]["home_123"]["rooms"][0]["name"] == REDACTED
-    assert diagnostics["devices"]["gateway_001"]["oem_serial"] == REDACTED
+    assert diagnostics["homes"]["home_1"]["rooms"][0]["name"] == REDACTED
+    assert diagnostics["devices"]["gateway_1"]["oem_serial"] == REDACTED
 
 
-async def test_support_relevant_identifiers_are_kept(
-    hass: HomeAssistant,
-    init_integration: MockConfigEntry,
-) -> None:
-    """Redaction must not go so far that diagnostics stop being useful."""
+async def test_ids_become_consistent_aliases(hass: HomeAssistant, init_integration: MockConfigEntry) -> None:
+    """No real id is left, and the links needed for support still work."""
     diagnostics = await async_get_config_entry_diagnostics(hass, init_integration)
 
-    assert "home_123" in diagnostics["homes"]
-    assert "room_456" in diagnostics["rooms"]
-    assert set(diagnostics["devices"]) == {"gateway_001", "module_789"}
-    assert "gateway_001" in diagnostics["consumption"]
+    text = json.dumps(diagnostics)
+    for identifier in ("home_123", "room_456", "gateway_001", "module_789", "schedule_001"):
+        assert identifier not in text
 
-    # Ids, types and the polling interval survive: they are what makes a bug
-    # report actionable, and they identify neither the person nor the place.
-    assert diagnostics["homes"]["home_123"]["id"] == "home_123"
-    assert diagnostics["devices"]["gateway_001"]["type"] == "NAVaillant"
-    assert diagnostics["devices"]["module_789"]["bridge"] == "gateway_001"
+    assert set(diagnostics["rooms"]) == {"room_1"}
+    assert set(diagnostics["devices"]) == {"gateway_1", "thermostat_1"}
+    assert set(diagnostics["consumption"]) == {"gateway_1"}
+    assert diagnostics["homes"]["home_1"]["id"] == "home_1"
+    assert diagnostics["homes"]["home_1"]["schedules"][0]["id"] == "schedule_1"
+    assert diagnostics["devices"]["gateway_1"]["type"] == "NAVaillant"
+    assert diagnostics["devices"]["thermostat_1"]["bridge"] == "gateway_1"
+
+
+async def test_unknown_fields_are_covered(hass: HomeAssistant, init_integration: MockConfigEntry) -> None:
+    """An email or unique id in a field MiGo may add later does not get through."""
+    home = init_integration.runtime_data.coordinator.homes["home_123"]
+    home["new_field"] = {
+        "contact": "Call someone@example.com",
+        "peer": "AA:BB:CC:00:11:22",
+        "same_peer": ["AA:BB:CC:00:11:22"],
+        "0123456789abcdef01234567": 1,
+    }
+
+    diagnostics = await async_get_config_entry_diagnostics(hass, init_integration)
+
+    assert diagnostics["homes"]["home_1"]["new_field"] == {
+        "contact": f"Call {REDACTED}",
+        "peer": "other_1",
+        "same_peer": ["other_1"],
+        "other_2": 1,
+    }
 
 
 async def test_redaction_does_not_damage_coordinator_data(
