@@ -510,7 +510,8 @@ Sets the heating curve (slope).
 **Notes:**
 - `slope` value is 10x the displayed value (e.g., 14 = 1.4)
 - Range: 5-35 (0.5-3.5 in UI)
-- Default: 14 (1.4) as captured on the test installation this endpoint was traced from - **not a universal factory default**. This is an installation-specific calibration value (heating type, radiator sizing, ...) with no discoverable "true default": the API never echoes it back (see `docs/entities.md`'s note on `number.migo_{home}_heating_curve`), and a second real installation was confirmed at `2.6` instead during later development. The heating curve number entity has no default for the same reason: it shows `unknown` until a value is set from Home Assistant
+- Default: 14 (1.4) as captured on the test installation this endpoint was traced from. This is **not a universal factory default**: the value depends on the installation (heating type, radiator sizing), and a second one was confirmed at `2.6`
+- Read back from `heating_curve_slope` in [`/api/homesdata`](#post-apihomesdata), requested with `detailed_config`. A gateway may omit it
 
 ---
 

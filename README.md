@@ -528,7 +528,7 @@ This integration uses the Netatmo API (`app.netatmo.net`) which is the backend f
 | `/api/homesdata` | Home structure and configuration |
 | `/api/homestatus` | Real-time status |
 | `/api/getmeasure` | Historical data and consumption |
-| `/syncapi/v1/getconfigs` | DHW temperature, hysteresis, heating curve, DHW always-on (config values not in homesdata/homestatus) |
+| `/syncapi/v1/getconfigs` | DHW temperature, DHW always-on (config values not in homesdata/homestatus) |
 | `/api/setstate` | Control room temperature and DHW |
 | `/api/sethomedata` | Home settings (anticipation, duration, global mode, Away with return time, `temperature_control_mode`) |
 | `/api/switchhomeschedule` | Switch active schedule |

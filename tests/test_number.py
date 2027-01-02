@@ -214,7 +214,7 @@ def _stored(entity_id: str, value: float | None, max_value: float) -> tuple[Stat
 
 
 class TestRestoreAfterRestart:
-    """Write-only numbers (never echoed by the API) survive a restart."""
+    """Gateway settings survive a restart when the gateway does not report them."""
 
     async def test_restored_value_is_shown(
         self,
@@ -247,3 +247,25 @@ class TestRestoreAfterRestart:
 
         assert hass.states.get(HYSTERESIS_ENTITY).state == "unknown"
         assert hass.states.get(HEATING_CURVE_ENTITY).state == "unknown"
+
+    async def test_reported_value_wins_over_restored(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry: MockConfigEntry,
+        patch_migo_api: MagicMock,
+        homes_data_response: dict,
+    ) -> None:
+        """On the very first refresh, the gateway's own values beat the restored ones."""
+        homes_data_response["body"]["homes"][0]["modules"][0].update(
+            heating_curve_slope=13, simple_heating_algo_deadband=3
+        )
+        mock_restore_cache_with_extra_data(
+            hass,
+            [_stored(HYSTERESIS_ENTITY, 0.8, 2.0), _stored(HEATING_CURVE_ENTITY, 1.9, 5.0)],
+        )
+        mock_config_entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert float(hass.states.get(HYSTERESIS_ENTITY).state) == 0.4
+        assert float(hass.states.get(HEATING_CURVE_ENTITY).state) == 1.3

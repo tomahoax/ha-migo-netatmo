@@ -299,13 +299,15 @@ class MigoDHWTemperatureNumber(_MigoCachedValueMixin, MigoGatewayControlEntity, 
         _LOGGER.debug("DHW temperature set for device %s", self._device_id)
 
 
-class _MigoWriteOnlyNumber(_MigoCachedValueMixin, MigoThermostatHomeControlEntity, RestoreNumber):
-    """Base for gateway settings the API never echoes back (hysteresis, heating curve).
+class _MigoGatewaySettingNumber(_MigoCachedValueMixin, MigoThermostatHomeControlEntity, RestoreNumber):
+    """Base for gateway settings only some gateways report (hysteresis, heating curve).
 
-    The only source for these values is the optimistic coordinator cache,
-    which is lost on restart. The last state is restored into it, so the
-    entity keeps showing what was last set from Home Assistant instead of
-    inventing a value. With nothing known, `native_value` is None (unknown).
+    The value comes from the detailed homesdata response. When a gateway omits
+    it, the optimistic coordinator cache is the only source, and it is lost on
+    restart. The last state is then restored into it, so the entity keeps
+    showing what was last known instead of inventing a value. A value reported
+    by the gateway always wins over a restored one. With nothing known,
+    `native_value` is None (unknown).
     """
 
     if TYPE_CHECKING:
@@ -332,7 +334,7 @@ class _MigoWriteOnlyNumber(_MigoCachedValueMixin, MigoThermostatHomeControlEntit
         return None if value is None else float(value)
 
 
-class MigoHysteresisNumber(_MigoWriteOnlyNumber):
+class MigoHysteresisNumber(_MigoGatewaySettingNumber):
     """MiGO Hysteresis threshold number entity.
 
     Note: Although hysteresis is a gateway parameter, it's assigned to the
@@ -374,20 +376,9 @@ class MigoHysteresisNumber(_MigoWriteOnlyNumber):
     def _native_value_fallback(self) -> float | None:
         """Return the API-derived value, or None when the API provides none.
 
-        Hysteresis in Celsius is the deadband value plus one, over ten.
-
-        Reported live: this entity doesn't pick up a hysteresis change made
-        from the MiGo app, even though writing from Home Assistant does
-        reach the API correctly. Investigated: `simple_heating_algo_deadband`
-        is documented (see docs/api/reference.md) to be echoed back on
-        homestatus, but a live homestatus capture taken during later
-        development didn't actually contain it for this gateway module -
-        `self._device_data.get(...)` below has, in practice, never had
-        anything to return. Kept in case a future capture proves the field
-        does show up under some condition; until then this always falls
-        through to the optimistic cache (a write from Home Assistant, or the
-        value restored after a restart) and otherwise to None (unknown) - same
-        write-only situation as `MigoHeatingCurveNumber` below.
+        Hysteresis in Celsius is the deadband value plus one, over ten. The
+        field is only in homesdata requested with `detailed_config`, and some
+        gateways may omit it (see docs/api/reference.md).
         """
         deadband = self._device_data.get("simple_heating_algo_deadband")
         if deadband is not None:
@@ -409,10 +400,9 @@ class MigoHysteresisNumber(_MigoWriteOnlyNumber):
             self._api.set_hysteresis,
             cache_key=self._cache_key,
             optimistic_value=hysteresis,
-            # simple_heating_algo_deadband is never echoed back by the API
-            # (see _native_value_fallback's docstring) - clearing the cache
-            # on success would make native_value fall straight through to
-            # None (unknown) instead of the value just confirmed set.
+            # Kept until the coordinator sees the gateway report the setting
+            # (it clears the cache itself then). A gateway that omits it would
+            # otherwise show None (unknown) instead of the value just set.
             clear_cache_on_success=False,
             device_id=self._device_id,
             hysteresis=hysteresis,
@@ -420,7 +410,7 @@ class MigoHysteresisNumber(_MigoWriteOnlyNumber):
         _LOGGER.debug("Hysteresis set for device %s", self._device_id)
 
 
-class MigoHeatingCurveNumber(_MigoWriteOnlyNumber):
+class MigoHeatingCurveNumber(_MigoGatewaySettingNumber):
     """MiGO Heating curve (slope) number entity.
 
     Note: Although heating curve is a gateway parameter, it's assigned to the
@@ -461,15 +451,10 @@ class MigoHeatingCurveNumber(_MigoWriteOnlyNumber):
     def _native_value_fallback(self) -> float | None:
         """Return the API-derived value, or None when the API provides none.
 
-        Write-only setting: `heating_curve` is never present in
-        `homesdata`/`homestatus`/`getconfigs` (confirmed via a live
-        debug-log capture across all three), so `self._device_data.get(...)`
-        below never actually has anything to return - it's kept in case a
-        future capture ever finds it echoed back somewhere, but in practice
-        this always falls through to the optimistic cache (a write from Home
-        Assistant, or the value restored after a restart) and otherwise to
-        None (unknown). There is no universal factory default: the value is
-        installation-specific.
+        `heating_curve` is the slope in tenths, which the coordinator copies
+        from `heating_curve_slope` in the detailed homesdata response. Some
+        gateways may omit it. There is no universal factory default: the value
+        is installation-specific.
         """
         # slope in UI = api_slope / 10
         api_slope = self._device_data.get("heating_curve")
@@ -491,10 +476,9 @@ class MigoHeatingCurveNumber(_MigoWriteOnlyNumber):
             self._api.set_heating_curve,
             cache_key=self._cache_key,
             optimistic_value=slope,
-            # heating_curve is never echoed back by the API (see
-            # _native_value_fallback's docstring) - clearing the cache on
-            # success would make native_value fall straight through to
-            # None (unknown) instead of the value just confirmed set.
+            # Kept until the coordinator sees the gateway report the setting
+            # (it clears the cache itself then). A gateway that omits it would
+            # otherwise show None (unknown) instead of the value just set.
             clear_cache_on_success=False,
             device_id=self._device_id,
             slope=slope,

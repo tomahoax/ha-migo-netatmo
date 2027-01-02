@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -41,6 +41,26 @@ async def test_heating_settings_per_gateway(coordinator, homes_data_response, mo
     await coordinator._async_update_data()
     assert curve.native_value == 1.2
     assert threshold.native_value == 0.3
+
+
+async def test_failed_refresh_keeps_data_and_cache(coordinator, homes_data_response, mock_api):
+    """A refresh failing midway changes neither the published data nor the optimistic cache."""
+    gateway = homes_data_response["body"]["homes"][0]["modules"][0]
+    gateway["heating_curve_slope"] = 13
+    await coordinator._async_update_data()
+    devices = coordinator.devices
+    coordinator.set_cached_value("heating_curve_gateway_001", 2.2)
+
+    gateway["heating_curve_slope"] = 20
+    with (
+        patch.object(coordinator, "_fetch_all_consumption", side_effect=MigoApiError("outage")),
+        pytest.raises(UpdateFailed),
+    ):
+        await coordinator._async_update_data()
+
+    assert coordinator.devices is devices
+    assert coordinator.devices["gateway_001"]["heating_curve"] == 13
+    assert coordinator.get_cached_value("heating_curve_gateway_001") == 2.2
 
 
 class TestMigoDataUpdateCoordinator:
