@@ -181,6 +181,20 @@
       }
     },
     "select": {
+      "heating_type": {
+        "name": "Système de chauffage",
+        "state": {
+          "radiator": "Radiateurs",
+          "subfloor": "Plancher chauffant"
+        }
+      },
+      "dhw_storage": {
+        "name": "Système d’eau chaude",
+        "state": {
+          "instantaneous": "Instantané",
+          "water_tank": "Ballon"
+        }
+      },
       "heating_algorithm": {
         "name": "Algorithme de chauffage",
         "state": {

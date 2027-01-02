@@ -11,7 +11,16 @@ from homeassistant.core import HomeAssistant, ServiceResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DEVICE_TYPE_GATEWAY, DOMAIN, FEATURE_WEEKLY_SCHEDULE, HEATING_ALGORITHMS, SCHEDULE_TYPE_THERM
+from .const import (
+    DEVICE_TYPE_GATEWAY,
+    DHW_CONTROL_TANK,
+    DHW_CONTROLS,
+    DOMAIN,
+    FEATURE_WEEKLY_SCHEDULE,
+    HEATING_ALGORITHMS,
+    HEATING_TYPES,
+    SCHEDULE_TYPE_THERM,
+)
 from .entity import MigoGatewayControlEntity, MigoHomeControlEntity
 from .entity_setup import register_dynamic_entities
 from .helpers import (
@@ -19,6 +28,7 @@ from .helpers import (
     get_devices_by_type,
     get_event_schedule,
     get_heating_algorithm,
+    get_home_id_or_raise,
     weekly_transitions,
 )
 
@@ -74,6 +84,34 @@ async def async_setup_entry(
         ],
         create_entities=lambda device_id: [
             MigoHeatingAlgorithmSelect(coordinator=coordinator, device_id=device_id, api=data.api)
+        ],
+    )
+
+    # The same applies to the two equipment settings.
+    register_dynamic_entities(
+        entry,
+        coordinator,
+        async_add_entities,
+        get_current_ids=lambda: [
+            device_id
+            for device_id, device in get_devices_by_type(coordinator, DEVICE_TYPE_GATEWAY).items()
+            if coordinator.homes.get(device.get("home_id", ""), {}).get("therm_heating_type")
+        ],
+        create_entities=lambda device_id: [
+            MigoHeatingTypeSelect(coordinator=coordinator, device_id=device_id, api=data.api)
+        ],
+    )
+    register_dynamic_entities(
+        entry,
+        coordinator,
+        async_add_entities,
+        get_current_ids=lambda: [
+            device_id
+            for device_id, device in get_devices_by_type(coordinator, DEVICE_TYPE_GATEWAY).items()
+            if device.get("dhw_control") in DHW_CONTROLS
+        ],
+        create_entities=lambda device_id: [
+            MigoDHWSystemSelect(coordinator=coordinator, device_id=device_id, api=data.api)
         ],
     )
 
@@ -195,4 +233,77 @@ class MigoHeatingAlgorithmSelect(MigoGatewayControlEntity, SelectEntity):
             clear_cache_on_success=False,
             device_id=self._device_id,
             algorithm=option,
+        )
+
+
+class MigoHeatingTypeSelect(MigoGatewayControlEntity, SelectEntity):
+    """Kind of heating installed in the home.
+
+    Disabled by default: it describes the installation, so it is set once.
+    """
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_registry_enabled_default = False
+    _attr_translation_key = "heating_type"
+    _attr_options = HEATING_TYPES
+
+    def __init__(
+        self,
+        coordinator: MigoDataUpdateCoordinator,
+        device_id: str,
+        api: MigoApi,
+    ) -> None:
+        """Initialize the heating type select entity."""
+        super().__init__(coordinator, device_id, api)
+        self._attr_unique_id = generate_unique_id("heating_type", device_id)
+
+    @property
+    @override
+    def current_option(self) -> str | None:
+        """Return the reported type, or None when MiGo itself says "unknown"."""
+        heating_type = self.coordinator.homes.get(self._home_id, {}).get("therm_heating_type")
+        return heating_type if heating_type in HEATING_TYPES else None
+
+    @override
+    async def async_select_option(self, option: str) -> None:
+        """Change the heating type."""
+        await self._call_api_and_refresh(self._api.set_heating_type, device_id=self._device_id, heating_type=option)
+
+
+class MigoDHWSystemSelect(MigoGatewayControlEntity, SelectEntity):
+    """Whether the boiler heats water on demand or in a tank.
+
+    Disabled by default, like the heating type.
+    """
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_registry_enabled_default = False
+    _attr_translation_key = "dhw_storage"
+    _attr_options = DHW_CONTROLS
+
+    def __init__(
+        self,
+        coordinator: MigoDataUpdateCoordinator,
+        device_id: str,
+        api: MigoApi,
+    ) -> None:
+        """Initialize the hot water system select entity."""
+        super().__init__(coordinator, device_id, api)
+        self._attr_unique_id = generate_unique_id("dhw_storage", device_id)
+
+    @property
+    @override
+    def current_option(self) -> str | None:
+        """Return the system reported by the gateway."""
+        dhw_control = self._device_data.get("dhw_control")
+        return dhw_control if dhw_control in DHW_CONTROLS else None
+
+    @override
+    async def async_select_option(self, option: str) -> None:
+        """Change the hot water system."""
+        await self._call_api_and_refresh(
+            self._api.set_dhw_storage,
+            home_id=get_home_id_or_raise(self._device_data, "device", self._device_id),
+            module_id=self._device_id,
+            use_water_tank=option == DHW_CONTROL_TANK,
         )

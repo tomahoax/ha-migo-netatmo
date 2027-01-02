@@ -52,6 +52,12 @@
       }
     },
     "select": {
+      "heating_type": {
+        "default": "mdi:radiator"
+      },
+      "dhw_storage": {
+        "default": "mdi:water-boiler"
+      },
       "heating_algorithm": {
         "default": "mdi:thermostat-auto"
       },

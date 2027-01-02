@@ -18,6 +18,7 @@ Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this rele
 - Heating programme calendar (read-only): the active weekly heating schedule, with the profile name and temperature of each time slot (#56).
 - Manual hold until: shows when a manual temperature ends and lets you move that time, without changing the temperature or the default duration.
 - Preheating sensor: on while the thermostat heats early for the next scheduled temperature.
+- Heating system (radiators or underfloor) and hot water system (instantaneous or storage tank) selects, as in the MiGo app's settings. Both are disabled by default.
 
 ### Fixed
 - The room temperature offset now syncs with the MiGo app in both directions, in steps of 0.1 °C (issues #34 and #47, #53).
