@@ -106,6 +106,13 @@ async def test_heating_only(hass, weekly_home, init_integration):
     assert result[entity_id]["hot_water"] is None
 
 
+MONDAY = [{"m_offset": 0, "zone_id": 0}]
+
+
+def _heating_zone(zone_id: int, room: str = "room_456", temperature: float = 18) -> dict:
+    return {"id": zone_id, "rooms": [{"id": room, "therm_setpoint_temperature": temperature}]}
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -116,8 +123,11 @@ async def test_heating_only(hass, weekly_home, init_integration):
         {"timetable": [{"m_offset": 10080, "zone_id": 0}]},
         {"timetable": [{"m_offset": 0, "zone_id": 0}] * 2},
         {"zones": None},
-        {"zones": [{"id": 0, "rooms": [{}, {}]}]},
-        {"zones": [{"id": 0, "rooms": [{"id": "room_456", "therm_setpoint_temperature": float("nan")}]}]},
+        {"zones": [_heating_zone(0), _heating_zone(0)]},
+        {"zones": [{"id": 0, "rooms": [{}, {}]}], "timetable": MONDAY},
+        {"zones": [_heating_zone(0, room="")], "timetable": MONDAY},
+        {"zones": [_heating_zone(0, temperature=float("nan"))], "timetable": MONDAY},
+        {"zones": [_heating_zone(0), _heating_zone(1, room="other")]},
     ],
 )
 async def test_invalid_weekly_schedule(hass, weekly_home, init_integration, change):
