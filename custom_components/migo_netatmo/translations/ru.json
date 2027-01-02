@@ -103,6 +103,15 @@
       "boiler_error": {
         "name": "Ошибка котла"
       },
+      "maintenance": {
+        "name": "Требуется обслуживание"
+      },
+      "water_pressure": {
+        "name": "Предупреждение о давлении воды"
+      },
+      "boiler_error_internal": {
+        "name": "Внутренняя ошибка котла"
+      },
       "reachable": {
         "name": "Устройство доступно"
       },

@@ -23,10 +23,21 @@ from custom_components.migo_netatmo.const import DOMAIN
 EXPECTED_ENTITIES: list[tuple[str, str, str]] = [
     ("binary_sensor", "migo_netatmo_away_mode_gateway_001", "binary_sensor.my_home_gateway_away_mode"),
     ("binary_sensor", "migo_netatmo_boiler_error_gateway_001", "binary_sensor.my_home_gateway_boiler_error"),
+    (
+        "binary_sensor",
+        "migo_netatmo_boiler_error_internal_gateway_001",
+        "binary_sensor.my_home_gateway_internal_boiler_fault",
+    ),
     ("binary_sensor", "migo_netatmo_boiler_status_module_789", "binary_sensor.my_home_thermostat_boiler_status"),
     ("binary_sensor", "migo_netatmo_dhw_schedule_gateway_001", "binary_sensor.my_home_gateway_scheduled_dhw"),
     ("binary_sensor", "migo_netatmo_ebus_error_gateway_001", "binary_sensor.my_home_gateway_ebus_error"),
+    ("binary_sensor", "migo_netatmo_maintenance_gateway_001", "binary_sensor.my_home_gateway_maintenance_required"),
     ("binary_sensor", "migo_netatmo_reachable_module_789", "binary_sensor.my_home_thermostat_device_reachable"),
+    (
+        "binary_sensor",
+        "migo_netatmo_water_pressure_gateway_001",
+        "binary_sensor.my_home_gateway_water_pressure_warning",
+    ),
     ("climate", "migo_netatmo_climate_room_456", "climate.my_home_thermostat_thermostat"),
     ("datetime", "migo_netatmo_away_until_gateway_001", "datetime.my_home_gateway_away_until"),
     ("number", "migo_netatmo_dhw_temperature_gateway_001", "number.my_home_gateway_dhw_temperature"),

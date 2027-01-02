@@ -245,7 +245,7 @@ Retrieves real-time data (temperatures, states).
 | `hardware_version` | int | Hardware version (e.g., 237) |
 | `oem_serial` | string | Complete OEM serial number |
 | `boiler_id` | string | Boiler ID |
-| `boiler_error` | array | List of boiler errors |
+| `boiler_error` | array | List of boiler errors. The MiGo app recognizes `maintenance`, `water_pressure` and `boiler_error_internal` |
 | `ebus_error` | bool | eBus error |
 | `emf_avail` | bool | EMF available |
 | `dhw_enabled` | bool | DHW enabled |

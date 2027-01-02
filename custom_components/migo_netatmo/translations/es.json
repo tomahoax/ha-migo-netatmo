@@ -103,6 +103,15 @@
       "boiler_error": {
         "name": "Error caldera"
       },
+      "maintenance": {
+        "name": "Mantenimiento necesario"
+      },
+      "water_pressure": {
+        "name": "Aviso de presión de agua"
+      },
+      "boiler_error_internal": {
+        "name": "Fallo interno de la caldera"
+      },
       "reachable": {
         "name": "Dispositivo accesible"
       },

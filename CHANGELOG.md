@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Binary sensors for the three boiler warnings the MiGo app tells apart: maintenance required, water pressure warning and internal boiler fault.
+
 ## [1.1.0] - Unreleased
 
 Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this release.

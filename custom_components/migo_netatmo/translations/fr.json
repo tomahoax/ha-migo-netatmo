@@ -103,6 +103,15 @@
       "boiler_error": {
         "name": "Erreur chaudière"
       },
+      "maintenance": {
+        "name": "Entretien nécessaire"
+      },
+      "water_pressure": {
+        "name": "Alerte de pression d'eau"
+      },
+      "boiler_error_internal": {
+        "name": "Défaut interne de la chaudière"
+      },
       "reachable": {
         "name": "Appareil joignable"
       },

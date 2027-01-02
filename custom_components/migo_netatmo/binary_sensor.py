@@ -53,6 +53,24 @@ class MigoBinarySensorEntityDescription(MigoEntityDescriptionMixin, BinarySensor
 # or a thermostat module, not to a room. Add a ROOM_BINARY_SENSORS tuple, a room
 # entity class and a register_dynamic_entities() call together if that changes.
 
+
+def _boiler_warning(code: str) -> MigoBinarySensorEntityDescription:
+    """Describe a sensor for one code of the gateway's `boiler_error` list."""
+
+    def is_reported(errors: object) -> bool | None:
+        return code in errors if isinstance(errors, list) else None
+
+    return MigoBinarySensorEntityDescription(
+        key=code,
+        data_key="boiler_error",
+        unique_id_key=code,
+        translation_key=code,
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=is_reported,
+    )
+
+
 # Gateway binary sensor configurations
 GATEWAY_BINARY_SENSORS: tuple[MigoBinarySensorEntityDescription, ...] = (
     MigoBinarySensorEntityDescription(
@@ -72,6 +90,9 @@ GATEWAY_BINARY_SENSORS: tuple[MigoBinarySensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda v: bool(v) if v is not None else None,
     ),
+    _boiler_warning("maintenance"),
+    _boiler_warning("water_pressure"),
+    _boiler_warning("boiler_error_internal"),
 )
 
 # Thermostat binary sensor configurations

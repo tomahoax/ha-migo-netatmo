@@ -146,6 +146,7 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 #### Gateway Binary Sensors
 - eBus error
 - Boiler error
+- Maintenance required, water pressure warning and internal boiler fault, which tell you what a boiler error is about
 - **Away mode** (read-only)
 - **Scheduled DHW** - hot water state for the currently active schedule time slot
 

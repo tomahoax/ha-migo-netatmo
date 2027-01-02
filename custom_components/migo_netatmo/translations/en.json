@@ -103,6 +103,15 @@
       "boiler_error": {
         "name": "Boiler error"
       },
+      "maintenance": {
+        "name": "Maintenance required"
+      },
+      "water_pressure": {
+        "name": "Water pressure warning"
+      },
+      "boiler_error_internal": {
+        "name": "Internal boiler fault"
+      },
       "reachable": {
         "name": "Device reachable"
       },
