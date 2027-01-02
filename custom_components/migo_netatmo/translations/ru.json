@@ -99,6 +99,9 @@
     },
     "schedule_not_found": {
       "message": "Расписание {schedule} не найдено"
+    },
+    "hot_water_out_of_range": {
+      "message": "Температура горячей воды должна быть от {min} до {max} °C."
     }
   },
   "entity": {
@@ -141,7 +144,6 @@
     },
     "climate": {
       "thermostat": {
-        "name": "Термостат",
         "state_attributes": {
           "preset_mode": {
             "state": {
@@ -184,20 +186,6 @@
       }
     },
     "select": {
-      "heating_type": {
-        "name": "Система отопления",
-        "state": {
-          "radiator": "Радиаторы",
-          "subfloor": "Тёплый пол"
-        }
-      },
-      "dhw_storage": {
-        "name": "Система горячего водоснабжения",
-        "state": {
-          "instantaneous": "Проточная",
-          "water_tank": "Накопительная"
-        }
-      },
       "heating_algorithm": {
         "name": "Алгоритм отопления",
         "state": {
@@ -259,6 +247,20 @@
       },
       "wifi_strength": {
         "name": "Сигнал WiFi"
+      },
+      "heating_type": {
+        "name": "Система отопления",
+        "state": {
+          "radiator": "Радиаторы",
+          "subfloor": "Тёплый пол"
+        }
+      },
+      "dhw_storage": {
+        "name": "Система горячего водоснабжения",
+        "state": {
+          "instantaneous": "Проточная",
+          "water_tank": "Накопительная"
+        }
       }
     },
     "switch": {
@@ -273,6 +275,15 @@
       },
       "dhw_always_on": {
         "name": "ГВС всегда включено"
+      }
+    },
+    "water_heater": {
+      "hot_water": {
+        "name": "Горячая вода",
+        "state": {
+          "eco": "По расписанию",
+          "performance": "Всегда включено"
+        }
       }
     }
   }

@@ -33,7 +33,7 @@ async def test_setup_entry_creates_entities(
     init_integration: MockConfigEntry,
 ) -> None:
     """Test that entities exist and have real states after setup."""
-    climate = hass.states.get("climate.my_home_thermostat_thermostat")
+    climate = hass.states.get("climate.my_home_thermostat")
     assert climate is not None
     assert climate.state == "auto"
     assert climate.attributes["current_temperature"] == 21.5
@@ -257,7 +257,7 @@ async def test_entities_unavailable_when_module_unreachable(
     await coordinator.async_refresh()
     await hass.async_block_till_done()
 
-    assert hass.states.get("climate.my_home_thermostat_thermostat").state == "unavailable"
+    assert hass.states.get("climate.my_home_thermostat").state == "unavailable"
     assert hass.states.get("sensor.my_home_thermostat_battery").state == "unavailable"
     # The connectivity diagnostic must stay available and report the outage
     assert hass.states.get("binary_sensor.my_home_thermostat_device_reachable").state == "off"

@@ -171,6 +171,16 @@ def control_mode_cache_key(home_id: str) -> str:
     return f"temperature_control_mode_{home_id}"
 
 
+def dhw_temperature_cache_key(device_id: str) -> str:
+    """Return the cache key of the hot water target temperature of a gateway."""
+    return f"dhw_temperature_{device_id}"
+
+
+def dhw_always_on_cache_key(device_id: str) -> str:
+    """Return the cache key of the "hot water always on" setting of a gateway."""
+    return f"dhw_always_on_{device_id}"
+
+
 def is_home_dhw_only(coordinator: MigoDataUpdateCoordinator, home_id: str) -> bool:
     """Return whether heating is switched off home-wide (MiGo's "Hot water only").
 
@@ -423,6 +433,29 @@ def _linked_event_schedule_id(linked_schedules: Any, therm_schedule_id: str) -> 
                 if others:
                     return str(others[0])
 
+    return None
+
+
+def get_scheduled_temperature(home: Mapping[str, Any], room_id: str) -> float | None:
+    """Return the temperature the active heating schedule sets for a room now.
+
+    Args:
+        home: A home configuration dict (as stored in coordinator.homes).
+        room_id: The room to look up.
+
+    Returns:
+        The temperature in °C, or None if the schedule does not give one.
+    """
+    for schedule in home.get("schedules") or []:
+        if schedule.get("type") != SCHEDULE_TYPE_THERM or not schedule.get("selected"):
+            continue
+        zone_id = resolve_timetable_zone(schedule.get("timetable") or [], current_week_minutes())
+        for zone in schedule.get("zones") or []:
+            if zone.get("id") != zone_id:
+                continue
+            for room in zone.get("rooms") or []:
+                if room.get("id") == room_id:
+                    return safe_float(room.get("therm_setpoint_temperature"))
     return None
 
 

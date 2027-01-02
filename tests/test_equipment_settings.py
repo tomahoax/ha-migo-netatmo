@@ -1,18 +1,16 @@
-"""Tests for the heating and hot water system selects, through a real platform setup."""
+"""Tests for the heating and hot water system sensors, through a real platform setup."""
 
 from __future__ import annotations
 
 from unittest.mock import patch
 
 import pytest
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.migo_netatmo.api import MigoApiError
-from custom_components.migo_netatmo.select import MigoDHWSystemSelect, MigoHeatingTypeSelect
+from custom_components.migo_netatmo.sensor import MigoDHWSystemSensor, MigoHeatingTypeSensor
 
-HEATING = "select.my_home_gateway_heating_system"
-HOT_WATER = "select.my_home_gateway_hot_water_system"
+HEATING = "sensor.my_home_gateway_heating_system"
+HOT_WATER = "sensor.my_home_gateway_hot_water_system"
 
 
 @pytest.fixture
@@ -28,14 +26,10 @@ def home(homes_data_response):
 def enabled():
     """Create the two entities enabled."""
     with (
-        patch.object(MigoHeatingTypeSelect, "_attr_entity_registry_enabled_default", True),
-        patch.object(MigoDHWSystemSelect, "_attr_entity_registry_enabled_default", True),
+        patch.object(MigoHeatingTypeSensor, "_attr_entity_registry_enabled_default", True),
+        patch.object(MigoDHWSystemSensor, "_attr_entity_registry_enabled_default", True),
     ):
         yield
-
-
-async def _select(hass, entity_id: str, option: str) -> None:
-    await hass.services.async_call("select", "select_option", {"entity_id": entity_id, "option": option}, blocking=True)
 
 
 async def test_disabled_by_default(hass, home, init_integration) -> None:
@@ -56,25 +50,6 @@ async def test_follows_app(hass, home, enabled, init_integration) -> None:
     await hass.async_block_till_done()
     assert hass.states.get(HEATING).state == "unknown"
     assert hass.states.get(HOT_WATER).state == "water_tank"
-
-
-async def test_writes(hass, home, enabled, init_integration, mock_api) -> None:
-    """Each select writes its own setting."""
-    await _select(hass, HEATING, "subfloor")
-    mock_api.set_heating_type.assert_awaited_once_with(device_id="gateway_001", heating_type="subfloor")
-
-    await _select(hass, HOT_WATER, "water_tank")
-    mock_api.set_dhw_storage.assert_awaited_once_with(home_id="home_123", module_id="gateway_001", use_water_tank=True)
-    await _select(hass, HOT_WATER, "instantaneous")
-    assert mock_api.set_dhw_storage.await_args.kwargs["use_water_tank"] is False
-
-
-async def test_refused_write(hass, home, enabled, init_integration, mock_api) -> None:
-    """A refused change is reported and the old value stays."""
-    mock_api.set_heating_type.side_effect = MigoApiError("refused")
-    with pytest.raises(HomeAssistantError):
-        await _select(hass, HEATING, "subfloor")
-    assert hass.states.get(HEATING).state == "radiator"
 
 
 async def test_not_created_without_data(hass, init_integration) -> None:

@@ -1,11 +1,14 @@
 """Requested flow temperature from getmeasure."""
 
 import time
+from unittest.mock import patch
 
 import pytest
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.migo_netatmo.api import MigoApiError, MigoAuthError
 from custom_components.migo_netatmo.coordinator import _latest_flow_setpoint
+from custom_components.migo_netatmo.sensor import MigoFlowSetpointSensor
 
 NOW = 1_800_000_000
 SENSOR = "sensor.my_home_gateway_requested_flow_temperature"
@@ -39,7 +42,34 @@ def test_latest_flow_setpoint(body, expected):
     assert _latest_flow_setpoint(body, NOW) == expected
 
 
-async def test_sensor_drops_value_after_failure(hass, init_integration, mock_api, freezer):
+def _flow_requests(mock_api) -> int:
+    return sum(call.kwargs["measure_types"] == ["flow_setpoint"] for call in mock_api.get_measure.await_args_list)
+
+
+async def test_no_request_while_disabled(hass, init_integration, mock_api):
+    """The sensor is disabled by default, and then costs no request."""
+    await init_integration.runtime_data.coordinator.async_refresh()
+    assert er.async_get(hass).async_get(SENSOR).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert _flow_requests(mock_api) == 0
+
+
+async def test_first_refresh_after_enabling_reads_it(hass, init_integration, mock_api):
+    """Enabling the sensor reloads the entry, whose first refresh reads the value."""
+    er.async_get(hass).async_update_entity(SENSOR, disabled_by=None)
+    await hass.config_entries.async_reload(init_integration.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(SENSOR) is not None
+    assert _flow_requests(mock_api) == 1
+
+
+@pytest.fixture
+def enabled():
+    """Create the sensor enabled."""
+    with patch.object(MigoFlowSetpointSensor, "_attr_entity_registry_enabled_default", True):
+        yield
+
+
+async def test_sensor_drops_value_after_failure(hass, enabled, init_integration, mock_api, freezer):
     """A failed read must not leave an old request, nor stop the other data."""
     coordinator = init_integration.runtime_data.coordinator
     freezer.move_to("2027-01-15T12:00:00+00:00")

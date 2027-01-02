@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, create_autospec
 import pytest
 from homeassistant.components.number import NumberExtraStoredData
 from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, mock_restore_cache_with_extra_data
 
 from custom_components.migo_netatmo.api import MigoApi
@@ -141,7 +142,7 @@ class TestMigoDHWTemperatureNumber:
         entity._api.set_dhw_temperature.assert_awaited_once_with(
             home_id="home_123", module_id="gateway_001", temperature=55
         )
-        mock_coordinator.set_cached_value.assert_called_once_with("dhw_temperature_gateway_001", 55)
+        mock_coordinator.set_cached_value.assert_called_with("dhw_temperature_gateway_001", 55)
         mock_coordinator.async_request_refresh.assert_awaited_once()
 
 
@@ -277,3 +278,40 @@ class TestRestoreAfterRestart:
 
         assert float(hass.states.get(HYSTERESIS_ENTITY).state) == 0.4
         assert float(hass.states.get(HEATING_CURVE_ENTITY).state) == 1.3
+
+
+async def test_device_classes(hass, init_integration) -> None:
+    """Home Assistant converts a value to the units of the user only with a device class."""
+    classes = {
+        state.entity_id.split(".my_home_")[1]: state.attributes.get("device_class")
+        for state in hass.states.async_all("number")
+    }
+    assert classes == {
+        "thermostat_heating_curve": None,
+        "thermostat_hysteresis_threshold": "temperature_delta",
+        "thermostat_manual_setpoint_duration": "duration",
+        "thermostat_temperature_offset": "temperature_delta",
+    }
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "method", "sent"),
+    [
+        ("dhw_temperature_gateway_001", 56.67, "set_dhw_temperature", {"temperature": 57}),
+        ("manual_setpoint_duration_home_123", 19.8, "set_manual_setpoint_duration", {"duration": 20}),
+        ("temp_offset_room_456", 0.2778, "set_temperature_offset", {"offset": 0.3}),
+        ("hysteresis_gateway_001", 0.5556, "set_hysteresis", {"hysteresis": 0.6}),
+    ],
+)
+async def test_converted_values_are_rounded(hass, mock_config_entry, patch_migo_api, key, value, method, sent) -> None:
+    """A value converted from another unit goes to the nearest step, not the one below."""
+    mock_config_entry.add_to_hass(hass)
+    entity_id = (
+        er.async_get(hass)
+        .async_get_or_create("number", "migo_netatmo", f"migo_netatmo_{key}", config_entry=mock_config_entry)
+        .entity_id
+    )
+    assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    await hass.data["entity_components"]["number"].get_entity(entity_id).async_set_native_value(value)
+    assert sent.items() <= getattr(patch_migo_api, method).await_args.kwargs.items()

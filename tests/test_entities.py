@@ -46,11 +46,11 @@ class TestDevicePageOrganization:
         entity = MigoDHWSwitch(mock_coordinator, "gateway_001", api)
         assert entity.entity_category is None
 
-    def test_anticipation_switch_is_primary_control(self, mock_coordinator):
-        """Heating anticipation is an operational toggle, not a configuration value."""
+    def test_anticipation_switch_is_configuration(self, mock_coordinator):
+        """Heating anticipation is a setting of the thermostat."""
         api = create_autospec(MigoApi, instance=True)
         entity = MigoAnticipationSwitch(mock_coordinator, "home_123", api)
-        assert entity.entity_category is None
+        assert entity.entity_category == EntityCategory.CONFIG
 
     def test_away_mode_switch_is_primary_control(self, mock_coordinator):
         """Away mode switch stays a primary control (unchanged by this reorganization)."""
@@ -58,11 +58,11 @@ class TestDevicePageOrganization:
         entity = MigoAwayModeSwitch(mock_coordinator, "gateway_001", api)
         assert entity.entity_category is None
 
-    def test_dhw_always_on_switch_is_primary_control(self, mock_coordinator):
-        """DHW always-on is an operational override, same reasoning as DHW boost."""
+    def test_dhw_always_on_switch_is_configuration(self, mock_coordinator):
+        """DHW always-on is a setting, which the water heater has as its mode."""
         api = create_autospec(MigoApi, instance=True)
         entity = MigoDHWAlwaysOnSwitch(mock_coordinator, "gateway_001", api)
-        assert entity.entity_category is None
+        assert entity.entity_category == EntityCategory.CONFIG
 
     def test_away_mode_binary_sensor_is_diagnostic(self, mock_coordinator):
         """Read-only companion to the switch: moved out of Sensors to avoid duplicating it."""

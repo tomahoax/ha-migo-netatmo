@@ -99,6 +99,9 @@
     },
     "schedule_not_found": {
       "message": "Le planning {schedule} est introuvable"
+    },
+    "hot_water_out_of_range": {
+      "message": "La température de l'eau chaude doit être comprise entre {min} et {max} °C."
     }
   },
   "entity": {
@@ -141,7 +144,6 @@
     },
     "climate": {
       "thermostat": {
-        "name": "Thermostat",
         "state_attributes": {
           "preset_mode": {
             "state": {
@@ -184,20 +186,6 @@
       }
     },
     "select": {
-      "heating_type": {
-        "name": "Système de chauffage",
-        "state": {
-          "radiator": "Radiateurs",
-          "subfloor": "Plancher chauffant"
-        }
-      },
-      "dhw_storage": {
-        "name": "Système d’eau chaude",
-        "state": {
-          "instantaneous": "Instantané",
-          "water_tank": "Ballon"
-        }
-      },
       "heating_algorithm": {
         "name": "Algorithme de chauffage",
         "state": {
@@ -259,6 +247,20 @@
       },
       "wifi_strength": {
         "name": "Signal WiFi"
+      },
+      "heating_type": {
+        "name": "Système de chauffage",
+        "state": {
+          "radiator": "Radiateurs",
+          "subfloor": "Plancher chauffant"
+        }
+      },
+      "dhw_storage": {
+        "name": "Système d’eau chaude",
+        "state": {
+          "instantaneous": "Instantané",
+          "water_tank": "Ballon"
+        }
       }
     },
     "switch": {
@@ -273,6 +275,15 @@
       },
       "dhw_always_on": {
         "name": "Eau chaude sanitaire toujours activée"
+      }
+    },
+    "water_heater": {
+      "hot_water": {
+        "name": "Eau chaude",
+        "state": {
+          "eco": "Selon le planning",
+          "performance": "Toujours activée"
+        }
       }
     }
   }

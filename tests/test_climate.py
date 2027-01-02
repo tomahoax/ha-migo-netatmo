@@ -605,7 +605,7 @@ class TestClimateErrorSurfacing:
         climate._api.set_temperature.assert_not_called()
 
 
-CLIMATE = "climate.my_home_thermostat_thermostat"
+CLIMATE = "climate.my_home_thermostat"
 
 
 class TestControlModeTracking:
@@ -693,3 +693,66 @@ class TestControlModeTracking:
 
         assert sent() == ["heating", "cooling"]
         assert entity.native_target_temperature != 21
+
+
+class TestTurningBackOn:
+    """MiGo reports a 7 °C target while the thermostat is off."""
+
+    @pytest.fixture
+    def off(self, hass, homes_data_response, home_status_response, mock_api):
+        """A thermostat that is off, with a schedule that sets 18.5 °C all week."""
+        home = homes_data_response["body"]["homes"][0]
+        home["schedules"] = [
+            {
+                "id": "schedule_001",
+                "type": "therm",
+                "selected": True,
+                "timetable": [{"zone_id": 1, "m_offset": 0}],
+                "zones": [{"id": 1, "rooms": [{"id": "room_456", "therm_setpoint_temperature": 18.5}]}],
+            }
+        ]
+        for room in home_status_response["body"]["home"]["rooms"]:
+            room.update(therm_setpoint_mode="hg", therm_setpoint_temperature=7)
+        return home
+
+    async def test_turn_on_resumes_the_schedule(self, hass, off, init_integration, mock_api):
+        """Turning on starts no manual hold."""
+        assert hass.states.get(CLIMATE).state == "off"
+        await hass.services.async_call("climate", "turn_on", {"entity_id": CLIMATE}, blocking=True)
+        mock_api.set_temperature.assert_not_called()
+        assert mock_api.set_home_therm_mode.await_args.kwargs["mode"] == "schedule"
+        assert mock_api.set_room_state.await_args.kwargs["mode"] == "home"
+
+    async def _heat(self, hass, mock_api) -> float:
+        await hass.services.async_call(
+            "climate", "set_hvac_mode", {"entity_id": CLIMATE, "hvac_mode": "heat"}, blocking=True
+        )
+        return mock_api.set_temperature.await_args.kwargs["temperature"]
+
+    async def test_heat_takes_the_scheduled_temperature(self, hass, off, init_integration, mock_api):
+        """Heat after Off does not hold the frost guard temperature."""
+        assert await self._heat(hass, mock_api) == 18.5
+
+    async def test_heat_without_schedule_uses_the_default(self, hass, off, init_integration, mock_api):
+        """Without a scheduled temperature, 20 °C applies."""
+        off["schedules"] = []
+        await init_integration.runtime_data.coordinator.async_refresh()
+        assert await self._heat(hass, mock_api) == 20
+
+    async def test_turn_on_while_on_changes_nothing(self, hass, init_integration, mock_api):
+        """Turning on a thermostat that is on ends neither Away nor a manual hold."""
+        assert hass.states.get(CLIMATE).state != "off"
+        await hass.services.async_call("climate", "turn_on", {"entity_id": CLIMATE}, blocking=True)
+        mock_api.set_home_therm_mode.assert_not_called()
+        mock_api.set_room_state.assert_not_called()
+
+    async def test_cancelled_refresh_keeps_heating_off(self, hass, init_integration, mock_api):
+        """An automation stopped after MiGo accepted Off does not turn heating back on."""
+        coordinator = init_integration.runtime_data.coordinator
+        entity = hass.data["entity_components"]["climate"].get_entity(CLIMATE)
+        with (
+            patch.object(coordinator, "async_request_refresh", AsyncMock(side_effect=asyncio.CancelledError)),
+            pytest.raises(asyncio.CancelledError),
+        ):
+            await entity.async_turn_off()
+        assert [c.kwargs["mode"] for c in mock_api.set_temperature_control_mode.await_args_list] == ["cooling"]

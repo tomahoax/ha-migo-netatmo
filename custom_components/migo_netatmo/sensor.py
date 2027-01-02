@@ -22,6 +22,8 @@ from .const import (
     BOILER_MODE_NORMAL,
     DEVICE_TYPE_GATEWAY,
     DEVICE_TYPE_THERMOSTAT,
+    DHW_CONTROLS,
+    HEATING_TYPES,
     WH_PER_KWH,
 )
 from .entity import MigoGatewayEntity, MigoRoomEntity, MigoThermostatEntity
@@ -213,6 +215,30 @@ async def async_setup_entry(
                 for description in ENERGY_SENSORS
             ),
         ],
+    )
+
+    # Installed equipment, only when MiGo reports it
+    register_dynamic_entities(
+        entry,
+        coordinator,
+        async_add_entities,
+        get_current_ids=lambda: [
+            device_id
+            for device_id, device in get_devices_by_type(coordinator, DEVICE_TYPE_GATEWAY).items()
+            if coordinator.homes.get(device.get("home_id", ""), {}).get("therm_heating_type")
+        ],
+        create_entities=lambda device_id: [MigoHeatingTypeSensor(coordinator=coordinator, device_id=device_id)],
+    )
+    register_dynamic_entities(
+        entry,
+        coordinator,
+        async_add_entities,
+        get_current_ids=lambda: [
+            device_id
+            for device_id, device in get_devices_by_type(coordinator, DEVICE_TYPE_GATEWAY).items()
+            if device.get("dhw_control") in DHW_CONTROLS
+        ],
+        create_entities=lambda device_id: [MigoDHWSystemSensor(coordinator=coordinator, device_id=device_id)],
     )
 
     register_dynamic_entities(
@@ -407,9 +433,14 @@ class MigoEnergySensor(MigoGatewayEntity, SensorEntity):
 
 
 class MigoFlowSetpointSensor(MigoGatewayEntity, SensorEntity):
-    """Heating water temperature requested from the boiler. Zero means none."""
+    """Heating water temperature requested from the boiler. Zero means none.
+
+    Disabled by default: it costs one more request per refresh, which the
+    coordinator only makes while this entity is enabled.
+    """
 
     _attr_translation_key = "flow_setpoint"
+    _attr_entity_registry_enabled_default = False
     # Diagnostic, so that dashboards do not average it into the room the gateway is in
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_device_class = SensorDeviceClass.TEMPERATURE
@@ -525,3 +556,51 @@ class MigoBoilerModeSensor(MigoGatewayEntity, SensorEntity):
 
         room_modes = [room.get("therm_setpoint_mode") for room in get_rooms_for_home(self.coordinator, home_id)]
         return derive_boiler_mode(home_data.get("therm_mode"), room_modes)
+
+
+class MigoHeatingTypeSensor(MigoGatewayEntity, SensorEntity):
+    """Kind of heating installed in the home.
+
+    Read-only, like the hot water system below: both describe the equipment,
+    and are set in the MiGo app when it is installed.
+    """
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_translation_key = "heating_type"
+    _attr_options = HEATING_TYPES
+
+    def __init__(self, coordinator: MigoDataUpdateCoordinator, device_id: str) -> None:
+        """Initialize the heating type sensor."""
+        super().__init__(coordinator, device_id)
+        self._attr_unique_id = generate_unique_id("heating_type", device_id)
+
+    @property
+    @override
+    def native_value(self) -> str | None:
+        """Return the reported type, or None when MiGo itself says "unknown"."""
+        heating_type = self.coordinator.homes.get(self._home_id, {}).get("therm_heating_type")
+        return heating_type if heating_type in HEATING_TYPES else None
+
+
+class MigoDHWSystemSensor(MigoGatewayEntity, SensorEntity):
+    """Whether the boiler heats water on demand or in a tank."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_translation_key = "dhw_storage"
+    _attr_options = DHW_CONTROLS
+
+    def __init__(self, coordinator: MigoDataUpdateCoordinator, device_id: str) -> None:
+        """Initialize the hot water system sensor."""
+        super().__init__(coordinator, device_id)
+        self._attr_unique_id = generate_unique_id("dhw_storage", device_id)
+
+    @property
+    @override
+    def native_value(self) -> str | None:
+        """Return the system reported by the gateway."""
+        dhw_control = self._device_data.get("dhw_control")
+        return dhw_control if dhw_control in DHW_CONTROLS else None

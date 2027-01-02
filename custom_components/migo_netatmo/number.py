@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, override
 
-from homeassistant.components.number import NumberEntity, NumberMode, RestoreNumber
+from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode, RestoreNumber
 from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -40,7 +40,13 @@ from .entity import (
 )
 from .entity_mixin import _MigoCachedValueMixin
 from .entity_setup import register_dynamic_entities
-from .helpers import generate_unique_id, get_devices_by_type, get_heating_algorithm, get_home_id_or_raise
+from .helpers import (
+    dhw_temperature_cache_key,
+    generate_unique_id,
+    get_devices_by_type,
+    get_heating_algorithm,
+    get_home_id_or_raise,
+)
 from .models import ModuleData
 
 if TYPE_CHECKING:
@@ -132,6 +138,7 @@ class MigoManualSetpointDurationNumber(_MigoCachedValueMixin, MigoThermostatHome
     """MiGO Manual setpoint default duration number entity."""
 
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_device_class = NumberDeviceClass.DURATION
     _attr_translation_key = "manual_setpoint_duration"
     _attr_native_min_value = MANUAL_SETPOINT_DURATION_MIN  # 5 minutes
     _attr_native_max_value = MANUAL_SETPOINT_DURATION_MAX  # 720 minutes (12h)
@@ -174,7 +181,7 @@ class MigoManualSetpointDurationNumber(_MigoCachedValueMixin, MigoThermostatHome
     @override
     async def async_set_native_value(self, value: float) -> None:
         """Set the manual setpoint duration."""
-        minutes = int(value)
+        minutes = round(value)
 
         _LOGGER.debug(
             "Setting manual setpoint duration to %s minutes for home %s",
@@ -195,6 +202,7 @@ class MigoTemperatureOffsetNumber(_MigoCachedValueMixin, MigoRoomControlEntity, 
     """MiGO Temperature offset number entity for rooms."""
 
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_device_class = NumberDeviceClass.TEMPERATURE_DELTA
     _attr_translation_key = "temperature_offset"
     _attr_native_min_value = TEMP_OFFSET_MIN  # -5.0
     _attr_native_max_value = TEMP_OFFSET_MAX  # 5.0
@@ -243,6 +251,7 @@ class MigoTemperatureOffsetNumber(_MigoCachedValueMixin, MigoRoomControlEntity, 
     @override
     async def async_set_native_value(self, value: float) -> None:
         """Set the temperature offset."""
+        value = round(value, 1)
         _LOGGER.debug("Setting temperature offset to %s°C for room %s", value, self._room_id)
         await self._call_api_optimistically(
             self._api.set_temperature_offset,
@@ -259,6 +268,7 @@ class MigoPidPeriodNumber(_MigoCachedValueMixin, MigoGatewayControlEntity, Numbe
     """MiGO PID period number entity."""
 
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_device_class = NumberDeviceClass.DURATION
     _attr_translation_key = "pid_period"
     _attr_native_min_value = min(PID_PERIODS.values())
     _attr_native_max_value = max(PID_PERIODS.values())
@@ -303,7 +313,7 @@ class MigoPidPeriodNumber(_MigoCachedValueMixin, MigoGatewayControlEntity, Numbe
     @override
     async def async_set_native_value(self, value: float) -> None:
         """Set the PID period."""
-        minutes = int(value)
+        minutes = round(value)
         await self._call_api_optimistically(
             self._api.set_pid_period,
             cache_key=self._cache_key,
@@ -319,6 +329,9 @@ class MigoDHWTemperatureNumber(_MigoCachedValueMixin, MigoGatewayControlEntity, 
     """MiGO Domestic Hot Water temperature number entity."""
 
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_device_class = NumberDeviceClass.TEMPERATURE
+    # The water heater entity has this setting too. Existing installs keep both.
+    _attr_entity_registry_enabled_default = False
     _attr_translation_key = "dhw_temperature"
     _attr_native_min_value = DHW_TEMP_MIN  # 45°C
     _attr_native_max_value = DHW_TEMP_MAX  # 60°C
@@ -340,7 +353,7 @@ class MigoDHWTemperatureNumber(_MigoCachedValueMixin, MigoGatewayControlEntity, 
     @override
     def _cache_key(self) -> str:
         """Return the cache key for this entity."""
-        return f"dhw_temperature_{self._device_id}"
+        return dhw_temperature_cache_key(self._device_id)
 
     def _native_value_fallback(self) -> int:
         """Return the API-derived value, falling back to the documented default."""
@@ -359,7 +372,7 @@ class MigoDHWTemperatureNumber(_MigoCachedValueMixin, MigoGatewayControlEntity, 
     @override
     async def async_set_native_value(self, value: float) -> None:
         """Set the DHW temperature."""
-        temperature = int(value)
+        temperature = round(value)
         home_id = get_home_id_or_raise(self._device_data, "device", self._device_id)
 
         _LOGGER.debug(
@@ -371,6 +384,8 @@ class MigoDHWTemperatureNumber(_MigoCachedValueMixin, MigoGatewayControlEntity, 
             self._api.set_dhw_temperature,
             cache_key=self._cache_key,
             optimistic_value=temperature,
+            on_optimistic=self.coordinator.async_update_listeners,  # The water heater shows it too
+            clear_cache_on_success=False,
             home_id=home_id,
             module_id=self._device_id,
             temperature=temperature,
@@ -434,6 +449,7 @@ class MigoHysteresisNumber(_MigoGatewaySettingNumber):
     """
 
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_device_class = NumberDeviceClass.TEMPERATURE_DELTA
     _attr_translation_key = "hysteresis"
     _attr_native_min_value = HYSTERESIS_MIN  # 0.1°C
     _attr_native_max_value = HYSTERESIS_MAX  # 2.0°C

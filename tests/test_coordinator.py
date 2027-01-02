@@ -441,7 +441,7 @@ class TestCoordinatorConsumption:
         await coordinator._async_update_data()
 
         # Verify get_measure was called with correct parameters
-        assert mock_api.get_measure.await_count == 2  # flow temperature, then the daily totals
+        mock_api.get_measure.assert_called_once()
         call_kwargs = mock_api.get_measure.call_args.kwargs
         assert call_kwargs["device_id"] == "gateway_001"
         assert call_kwargs["module_id"] == "module_789"

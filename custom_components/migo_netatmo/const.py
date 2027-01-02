@@ -36,11 +36,10 @@ FEATURE_WEEKLY_SCHEDULE: Final = 1
 HEATING_ALGORITHMS: Final = [HEATING_ALGO_SIMPLE, HEATING_ALGO_PID]
 # heating_type values, as sent by the MiGo app. homesdata reports "unknown" until one is chosen
 HEATING_TYPES: Final = ["radiator", "subfloor"]
-DHW_CONTROL_TANK: Final = "water_tank"
-DHW_CONTROLS: Final = ["instantaneous", DHW_CONTROL_TANK]
-
+DHW_CONTROLS: Final = ["instantaneous", "water_tank"]
 # Period of the PID algorithm in minutes, by the code the API uses for it
 PID_PERIODS: Final = {10: 2, 18: 3, 24: 4, 32: 5, 40: 6, 50: 7}
+
 API_GETMEASURE_URL: Final = f"{API_BASE_URL}/api/getmeasure"
 API_GETCONFIGS_URL: Final = f"{API_BASE_URL}/syncapi/v1/getconfigs"
 

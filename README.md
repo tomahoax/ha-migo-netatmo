@@ -55,6 +55,7 @@ This integration was created to fill that gap by reverse-engineering the Netatmo
 ### Tested boilers
 
 - Saunier Duval Isotwin Condens 25-A
+- Saunier Duval Duomax Condens F30 90/1 with a MiGo thermostat (reported by a user in November 2026)
 
 ## Features
 
@@ -80,12 +81,21 @@ This integration creates **two separate devices** in Home Assistant:
 - Change mode:
   - **Auto** (Schedule mode)
   - **Heat** (Manual mode)
-  - **Off** (Frost guard)
+  - **Off** (Hot water only: heating is off for the whole home, hot water stays on)
+- Turning the thermostat on resumes the schedule. Choose Heat for a manual hold.
 - Preset modes:
   - **Away** - Away mode
   - **Frost guard** - Minimum temperature protection (real boiler standby)
   - **Hot water only** - MiGo's "DHW only" quick action
   - **Boost** - Forces maximum temperature (30°C) for 1 hour
+
+### Water Heater
+
+- **Hot water** - Gateway, target temperature (45°C - 60°C) and mode:
+  - **Eco** follows the active hot water schedule
+  - **Performance** keeps hot water always on, like the MiGo app's "Always on" setting
+
+MiGo does not report the water temperature and cannot switch hot water off, so the entity has neither. The DHW boost switch stays separate, because a boost is temporary.
 
 ### Sensors
 
@@ -94,6 +104,8 @@ This integration creates **two separate devices** in Home Assistant:
 - WiFi signal strength *(disabled by default)*
 - Gateway firmware version *(disabled by default)*
 - **Boiler mode** - Normal / DHW only / Frost guard quick-action mode (derived)
+- **Heating system** - Radiators or underfloor heating, read-only *(disabled by default)*
+- **Hot water system** - Instantaneous or storage tank, read-only *(disabled by default)*
 
 #### Thermostat Sensors
 - Temperature sensor per room
@@ -103,10 +115,10 @@ This integration creates **two separate devices** in Home Assistant:
 - Thermostat firmware version *(disabled by default)*
 
 > [!NOTE]
-> The four sensors marked *disabled by default* are verbose diagnostics: signal
-> strengths change constantly and firmware versions almost never do, so neither is
-> useful to most users and both cost recorder storage. They are still created, just
-> switched off. To turn one on, open it from the device page and use **Enable**, or
+> Some entities are *disabled by default*. Signal strengths, firmware versions and
+> installed equipment are of no use to most users, the requested flow temperature
+> costs one more request per update, and a few others repeat a setting that another
+> entity has. They are still created, just switched off. To turn one on, open it from the device page and use **Enable**, or
 > go to **Settings** → **Devices & services** → **Entities**, filter on
 > **Disabled**, and enable it there. Your choice is remembered and is not undone by
 > integration updates.
@@ -115,16 +127,16 @@ This integration creates **two separate devices** in Home Assistant:
 - **Gas for heating** / **Gas for hot water** - Measured gas consumption in kWh, per day
 - **Electricity for heating** / **Electricity for hot water** - The boiler's own electricity use in kWh, per day
 - **Daily boiler runtime** - Boiler operation time in seconds
-- **Requested flow temperature** - Heating water temperature the thermostat asks the boiler for, in °C. It is 0 when it asks for no heating, and it is not a measured water temperature
+- **Requested flow temperature** - Heating water temperature the thermostat asks the boiler for, in °C. It is 0 when it asks for no heating, and it is not a measured water temperature *(disabled by default: it costs one more request per update, only made while the sensor is enabled)*
 
 The four energy sensors are `device_class: energy` in kWh and go directly into the Energy Dashboard. The runtime sensor cannot: see [Energy Dashboard Integration](#energy-dashboard-integration)
 
 ### Switches
 
 - **DHW boost** (hot water boost) - Gateway
-- **Heating anticipation** (enable/disable) - Home setting
+- **Heating anticipation** (enable/disable) - Home setting, in the Configuration card
 - **Away mode** (enable/disable) - Gateway, writes the same home-level flag as the climate "Away" preset
-- **DHW always on** - Gateway, matches the MiGo app's "Toujours activée" DHW setting: forces the boiler to never suspend hot water heating, overriding the active schedule's per-slot production setting
+- **DHW always on** *(disabled by default on new installs: the Hot water entity has it as its mode)* - Gateway, matches the MiGo app's "Toujours activée" DHW setting: forces the boiler to never suspend hot water heating, overriding the active schedule's per-slot production setting
 
 ### Date/Time
 
@@ -134,7 +146,7 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 ### Number Controls (Configuration)
 
 #### Gateway Controls
-- **DHW temperature** (45°C - 60°C)
+- **DHW temperature** (45°C - 60°C) *(disabled by default on new installs: the Hot water entity has it)*
 - **Hysteresis threshold** (0.1°C - 2.0°C)
 - **PID period** (2 - 7 minutes) - Only while the advanced heating algorithm is selected
 
@@ -150,7 +162,7 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 - eBus error
 - Boiler error
 - Maintenance required, water pressure warning and internal boiler fault, which tell you what a boiler error is about
-- **Away mode** (read-only)
+- **Away mode** (read-only, same state as the switch) *(disabled by default on new installs)*
 - **Scheduled DHW** - hot water state for the currently active schedule time slot
 
 #### Thermostat Binary Sensors
@@ -162,10 +174,6 @@ The four energy sensors are `device_class: energy` in kWh and go directly into t
 
 - Active schedule (see [Weekly scheduling](#weekly-scheduling) for finer control)
 - **Heating algorithm** - Gateway, simple (hysteresis) or advanced (PID), as in the MiGo app
-- **Heating system** - Gateway, radiators or underfloor heating (disabled by default)
-- **Hot water system** - Gateway, instantaneous or storage tank (disabled by default)
-
-The two system settings describe the equipment that is installed. Enable them only if you need to correct what MiGo has stored.
 
 ### Calendar
 
@@ -546,7 +554,7 @@ automation:
     action:
       - action: climate.set_preset_mode
         target:
-          entity_id: climate.my_home_thermostat_thermostat
+          entity_id: climate.my_home_thermostat
         data:
           preset_mode: away
 ```

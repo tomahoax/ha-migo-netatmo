@@ -29,5 +29,5 @@ This integration connects your Saunier Duval thermostat (controlled via the MiGO
 
 ### Supported Devices
 
-- Saunier Duval Isotwin Condens 25-A
-- Other Saunier Duval thermostats using the MiGO app (not MiGO Link)
+Saunier Duval thermostats that use the MiGO app (not MiGO Link). The README lists
+the [tested boilers](../README.md#tested-boilers).

@@ -99,6 +99,9 @@
     },
     "schedule_not_found": {
       "message": "Programma {schedule} non trovato"
+    },
+    "hot_water_out_of_range": {
+      "message": "La temperatura dell'acqua calda deve essere compresa tra {min} e {max} °C."
     }
   },
   "entity": {
@@ -141,7 +144,6 @@
     },
     "climate": {
       "thermostat": {
-        "name": "Termostato",
         "state_attributes": {
           "preset_mode": {
             "state": {
@@ -184,20 +186,6 @@
       }
     },
     "select": {
-      "heating_type": {
-        "name": "Sistema di riscaldamento",
-        "state": {
-          "radiator": "Radiatori",
-          "subfloor": "Pavimento radiante"
-        }
-      },
-      "dhw_storage": {
-        "name": "Sistema acqua calda",
-        "state": {
-          "instantaneous": "Istantaneo",
-          "water_tank": "Accumulo"
-        }
-      },
       "heating_algorithm": {
         "name": "Algoritmo di riscaldamento",
         "state": {
@@ -259,6 +247,20 @@
       },
       "wifi_strength": {
         "name": "Segnale WiFi"
+      },
+      "heating_type": {
+        "name": "Sistema di riscaldamento",
+        "state": {
+          "radiator": "Radiatori",
+          "subfloor": "Pavimento radiante"
+        }
+      },
+      "dhw_storage": {
+        "name": "Sistema acqua calda",
+        "state": {
+          "instantaneous": "Istantaneo",
+          "water_tank": "Accumulo"
+        }
       }
     },
     "switch": {
@@ -273,6 +275,15 @@
       },
       "dhw_always_on": {
         "name": "ACS sempre attiva"
+      }
+    },
+    "water_heater": {
+      "hot_water": {
+        "name": "Acqua calda",
+        "state": {
+          "eco": "Secondo il programma",
+          "performance": "Sempre attiva"
+        }
       }
     }
   }

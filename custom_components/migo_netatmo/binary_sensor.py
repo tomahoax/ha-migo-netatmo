@@ -266,6 +266,8 @@ class MigoAwayModeBinarySensor(MigoGatewayEntity, BinarySensorEntity):
 
     _attr_translation_key = "away_mode"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # Same state as the switch, so new installs get it disabled.
+    _attr_entity_registry_enabled_default = False
     # No _attr_icon here deliberately: a static icon set in code always wins
     # over icons.json's per-state "state" mapping - this gets a distinct
     # icon for on (away) vs off (home) from icons.json instead.

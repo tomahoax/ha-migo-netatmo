@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import MigoApi, MigoApiError, MigoAuthError, MigoConnectionError
@@ -24,7 +25,12 @@ from .const import (
     KEY_ROOMS,
     MEASURE_TYPES,
 )
-from .helpers import control_mode_cache_key
+from .helpers import (
+    control_mode_cache_key,
+    dhw_always_on_cache_key,
+    dhw_temperature_cache_key,
+    generate_unique_id,
+)
 from .models import (
     ConsumptionData,
     CoordinatorData,
@@ -158,6 +164,7 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         # configurations of each home: see _fetch_home_status/_fetch_home_configs.
         self._homes_with_status: set[str] = set()
         self._last_configs: dict[str, dict[str, ModuleConfigData]] = {}
+        self._homes_with_old_configs: set[str] = set()
 
     @override
     async def _async_update_data(self) -> CoordinatorData:
@@ -220,6 +227,10 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 reported[f"hysteresis_{module_id}"] = device.get("simple_heating_algo_deadband")
                 reported[f"heating_algorithm_{module_id}"] = device.get("therm_heating_algorithm")
                 reported[f"pid_period_{module_id}"] = device.get("pid_algo_period")
+                # Settings kept from an earlier poll say nothing about a later write.
+                if device.get("home_id") not in self._homes_with_old_configs:
+                    reported[dhw_temperature_cache_key(module_id)] = device.get("dhw_setpoint_temperature")
+                    reported[dhw_always_on_cache_key(module_id)] = device.get("dhw_always_on")
             for key, value in reported.items():
                 if value is not None and self._cache_written.get(key, 0) <= cache_sequence:
                     self.clear_cached_value(key)
@@ -385,8 +396,10 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         except MigoApiError as err:
             # These are settings, so the last ones read are better than defaults.
             _LOGGER.debug("Failed to get configs for home %s: %s", home_id, err)
+            self._homes_with_old_configs.add(home_id)
             return self._last_configs.get(home_id, module_configs)
 
+        self._homes_with_old_configs.discard(home_id)
         self._last_configs[home_id] = module_configs
 
         return module_configs
@@ -521,7 +534,10 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 _LOGGER.debug("No thermostat module found for gateway %s", device_id)
                 continue
 
-            await self._fetch_flow_setpoint(device_id, module_id)
+            if self._is_flow_setpoint_enabled(device_id):
+                self.flow_setpoint[device_id] = await self._fetch_flow_setpoint(device_id, module_id)
+            else:
+                self.flow_setpoint.pop(device_id, None)
 
             try:
                 response = await self.api.get_measure(
@@ -599,10 +615,22 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             except MigoApiError as err:
                 _LOGGER.debug("Failed to get consumption for device %s: %s", device_id, err)
 
-    async def _fetch_flow_setpoint(self, device_id: str, module_id: str) -> None:
-        """Read the water temperature the thermostat asks the boiler for."""
-        # Never keep an old request on display after a failed read.
-        self.flow_setpoint[device_id] = None
+    def _is_flow_setpoint_enabled(self, device_id: str) -> bool:
+        """Return whether the requested flow temperature sensor is in use.
+
+        Read from the registry, not from the listeners: enabling the entity
+        reloads the entry, and the first refresh comes before its entities.
+        """
+        registry = er.async_get(self.hass)
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, generate_unique_id("flow_setpoint", device_id))
+        entry = registry.async_get(entity_id) if entity_id else None
+        return entry is not None and entry.disabled_by is None
+
+    async def _fetch_flow_setpoint(self, device_id: str, module_id: str) -> float | None:
+        """Read the water temperature the thermostat asks the boiler for.
+
+        None after a failed read, so that an old request does not stay on display.
+        """
         now = time.time()
         try:
             response = await self.api.get_measure(
@@ -616,8 +644,8 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             raise
         except MigoApiError as err:
             _LOGGER.debug("Failed to get the flow temperature for device %s: %s", device_id, err)
-            return
-        self.flow_setpoint[device_id] = _latest_flow_setpoint(response.get(KEY_BODY), now)
+            return None
+        return _latest_flow_setpoint(response.get(KEY_BODY), now)
 
     def get_home(self, home_id: str) -> HomeConfig | None:
         """Get home data by ID.
