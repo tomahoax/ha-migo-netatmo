@@ -18,6 +18,7 @@ from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api import MigoApiError, MigoConnectionError
 from .const import (
     DEFAULT_BOOST_DURATION,
     DEFAULT_MANUAL_SETPOINT_DURATION,
@@ -416,18 +417,26 @@ class MigoClimate(MigoRoomControlEntity, ClimateEntity):
 
         If the setpoint then fails, a home known to be in DHW-only is put back
         there, best effort, so that a failed call does not turn heating on.
+        Without an answer, MiGo may have applied the setpoint: the room is then
+        turned off first, and heating stays allowed if that fails too. Otherwise
+        the room would show Heat in a home that cannot heat.
 
         Passed as the API method of `_call_api_optimistically`, so the new
         values show before the first request and roll back if either one fails.
         """
         was_dhw_only = is_home_dhw_only(self.coordinator, home_id)
+        setpoint_sent = False
         try:
             await self._api.set_temperature_control_mode(home_id=home_id, mode="heating")
             self._remember_control_mode(home_id, "heating")
+            setpoint_sent = True
             await self._api.set_temperature(home_id=home_id, **kwargs)
-        except BaseException:  # Including a cancelled script or automation
+        except BaseException as err:  # Including a cancelled script or automation
             if was_dhw_only:
+                refused = isinstance(err, MigoApiError) and not isinstance(err, MigoConnectionError)
                 with contextlib.suppress(Exception):
+                    if setpoint_sent and not refused:
+                        await self._api.set_room_state(home_id=home_id, room_id=self._room_id, mode=MODE_FROST_GUARD)
                     await self._api.set_temperature_control_mode(home_id=home_id, mode="cooling")
                     self._remember_control_mode(home_id, "cooling")
             raise

@@ -167,9 +167,13 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         # written after it asked for homesdata from the older ones.
         self._cache_sequence = 0
         self._cache_written: dict[str, int] = {}
-        # Homes whose live status was read at least once, and the last module
-        # configurations of each home: see _fetch_home_status/_fetch_home_configs.
-        self._homes_with_status: set[str] = set()
+        # Homes whose status MiGo refused in the last refresh. Their entities are
+        # unavailable, and the other homes go on.
+        self.unavailable_homes: set[str] = set()
+        # Last live status and module configurations of each home: see
+        # _fetch_home_status/_fetch_home_configs.
+        self._last_status: dict[str, tuple[dict[str, RoomStatus], dict[str, ModuleStatus]]] = {}
+        self._status_errors: dict[str, MigoApiError] = {}
         self._last_configs: dict[str, dict[str, ModuleConfigData]] = {}
         self._homes_with_old_configs: set[str] = set()
 
@@ -211,8 +215,11 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             new_rooms: dict[str, RoomData] = {}
             new_devices: dict[str, ModuleData] = {}
 
+            self._status_errors = {}
             for home in homes:
                 await self._process_home(home, new_homes, new_rooms, new_devices)
+            if self._status_errors and self._status_errors.keys() >= new_homes.keys():
+                raise next(iter(self._status_errors.values()))
 
             # Fetch consumption data for all rooms
             await self._fetch_all_consumption(new_devices)
@@ -220,6 +227,7 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             self.homes = new_homes
             self.rooms = new_rooms
             self.devices = new_devices
+            self.unavailable_homes = set(self._status_errors)
 
             # An optimistic write must not mask later app edits. Keep the
             # fallback for each setting until that gateway reports it. A value
@@ -346,7 +354,7 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 if module_id:
                     module_status[module_id] = module
 
-            self._homes_with_status.add(home_id)
+            self._last_status[home_id] = (room_status, module_status)
 
         except MigoAuthError, MigoConnectionError:
             # Must reach _async_update_data: to trigger reauth, or to fail the
@@ -354,10 +362,14 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             raise
         except MigoApiError as err:
             # Publishing this home without the live data it had would show it as
-            # unknown or as a default. Only a home that never had any goes on, so
-            # that an endpoint always refused does not block the integration.
-            if home_id in self._homes_with_status:
-                raise
+            # unknown or as a default: it keeps that data and becomes unavailable.
+            # A home that never had any goes on without, so that an endpoint
+            # always refused does not block the integration.
+            if home_id in self._last_status:
+                if home_id not in self.unavailable_homes:
+                    _LOGGER.warning("Failed to get status for home %s: %s", home_id, err)
+                self._status_errors[home_id] = err
+                return self._last_status[home_id]
             _LOGGER.warning("Failed to get status for home %s: %s", home_id, err)
 
         _LOGGER.debug(

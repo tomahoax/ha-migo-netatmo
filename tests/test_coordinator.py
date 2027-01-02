@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import copy
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from custom_components.migo_netatmo.api import MigoApiError, MigoAuthError, MigoConnectionError
@@ -491,3 +493,62 @@ class TestConsumptionInterval:
         await coordinator._async_update_data()
         assert mock_api.get_measure.await_count == 2
         assert coordinator.consumption["gateway_001"]
+
+
+async def test_one_refused_home_leaves_the_others(
+    hass, mock_api, mock_config_entry, patch_migo_api, homes_data_response
+):
+    """Only the entities of a home whose status is refused become unavailable."""
+    first = homes_data_response["body"]["homes"][0]
+    second = copy.deepcopy(first) | {"id": "home_b", "name": "Second"}
+    for part in (*second["rooms"], *second["modules"]):
+        part["id"] += "_b"
+    for module in second["modules"]:
+        if "bridge" in module:
+            module["bridge"] += "_b"
+    homes_data_response["body"]["homes"].append(second)
+    status = copy.deepcopy(mock_api.get_home_status.return_value)
+    status_b = copy.deepcopy(status)
+    for part in (*status_b["body"]["home"]["rooms"], *status_b["body"]["home"]["modules"]):
+        part["id"] += "_b"
+    refused: set[str] = set()
+
+    async def get_status(home_id):
+        if home_id in refused:
+            raise MigoApiError("API returned 403")
+        return status_b if home_id == "home_b" else status
+
+    mock_api.get_home_status.side_effect = get_status
+    mock_config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = mock_config_entry.runtime_data.coordinator
+    registry = er.async_get(hass)
+    enabled = {
+        e.entity_id for e in er.async_entries_for_config_entry(registry, mock_config_entry.entry_id) if not e.disabled
+    }
+    of_b = {
+        i for i in enabled if "_b" in registry.async_get(i).unique_id.replace("_boiler", "").replace("_battery", "")
+    }
+
+    def unavailable():
+        return {i for i in enabled if hass.states.get(i).state == "unavailable"}
+
+    usual = unavailable()
+    assert {i.split(".")[0] for i in of_b} >= {"climate", "sensor", "number", "switch", "select", "water_heater"}
+
+    refused.add("home_b")
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert unavailable() == usual | of_b
+    assert coordinator.last_update_success
+
+    refused.add(first["id"])
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert not coordinator.last_update_success
+
+    refused.clear()
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert unavailable() == usual

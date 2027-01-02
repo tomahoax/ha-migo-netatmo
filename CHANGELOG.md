@@ -44,6 +44,8 @@ Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this rele
 - Setting a target temperature from the climate card now also switches the boiler back to heating, as the Heat and Boost modes already did. Before, a temperature set right after Hot water only left the boiler unable to heat (#43). If the temperature cannot be set, or the automation that sets it is interrupted, a home in Hot water only goes back to that mode. The same applies to Heat and Boost.
 - Selecting Heat while the thermostat is off holds the temperature the schedule sets for that moment, instead of 7 °C.
 - The DHW temperature, temperature offset, hysteresis threshold and manual setpoint duration now have a device class, so Home Assistant can convert them to the units you use.
+- In an account with several homes, a home whose status MiGo refuses no longer makes the entities of the other homes unavailable.
+- Setting a temperature while Hot water only is active no longer shows Heat with the boiler unable to heat when MiGo's answer is lost.
 
 ### Security
 - Sign-in no longer follows redirects. Before, a faulty or compromised Netatmo server could have sent your MiGO password on to another address. This has never been observed.

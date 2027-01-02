@@ -9,7 +9,7 @@ import pytest
 from homeassistant.components.climate import PRESET_AWAY, PRESET_BOOST, HVACAction, HVACMode
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.migo_netatmo.api import MigoApi, MigoApiError, MigoAuthError
+from custom_components.migo_netatmo.api import MigoApi, MigoApiError, MigoAuthError, MigoConnectionError
 from custom_components.migo_netatmo.climate import (
     MIGO_TO_HVAC_MODE,
     PRESET_DHW_ONLY,
@@ -571,6 +571,23 @@ class TestClimateErrorSurfacing:
 
         sent = [call.kwargs["mode"] for call in climate._api.set_temperature_control_mode.await_args_list]
         assert sent == expected
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("undo_fails", [False, True])
+    async def test_lost_answer_does_not_show_heat_without_heating(self, climate, mock_coordinator, undo_fails):
+        """MiGo may have applied the setpoint: the room is turned off before the home stops heating."""
+        home_id = mock_coordinator.rooms["room_456"]["home_id"]
+        mock_coordinator.homes[home_id]["temperature_control_mode"] = "cooling"
+        climate._api.set_temperature.side_effect = MigoConnectionError("timeout")
+        if undo_fails:
+            climate._api.set_room_state.side_effect = MigoConnectionError("timeout")
+
+        with pytest.raises(HomeAssistantError):
+            await climate.async_set_temperature(temperature=21.0)
+
+        climate._api.set_room_state.assert_awaited_once_with(home_id=home_id, room_id="room_456", mode="hg")
+        sent = [call.kwargs["mode"] for call in climate._api.set_temperature_control_mode.await_args_list]
+        assert sent == (["heating"] if undo_fails else ["heating", "cooling"])
 
     @pytest.mark.asyncio
     async def test_target_is_written_before_any_request(self, climate, mock_coordinator):
