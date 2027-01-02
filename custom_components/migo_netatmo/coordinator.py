@@ -44,6 +44,9 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+# The gateway records the requested flow temperature about every 10 minutes
+FLOW_MAX_AGE = 45 * 60
+
 
 def _consumption_record(values: Sequence[Any], timestamp: int) -> ConsumptionData:
     """Map one getmeasure value row onto a ConsumptionData record.
@@ -75,6 +78,31 @@ def _consumption_record(values: Sequence[Any], timestamp: int) -> ConsumptionDat
         record["sum_energy_elec_heating"] = values[4]
         record["sum_energy_elec_hot_water"] = values[5]
     return record
+
+
+def _latest_flow_setpoint(body: Any, now: float) -> float | None:
+    """Newest requested flow temperature in a getmeasure body, or None if old or invalid.
+
+    Zero is a real value: no heating water is requested.
+    """
+    rows: dict[int, Any] = {}
+    if isinstance(body, dict):
+        rows = {int(key): row for key, row in body.items() if str(key).isdecimal()}
+    elif isinstance(body, list):
+        for part in body:
+            if not isinstance(part, dict) or type(begin := part.get("beg_time")) is not int:
+                continue
+            step, values = part.get("step_time"), part.get("value")
+            if isinstance(values, list):
+                rows |= {begin + i * (step if type(step) is int else 0): row for i, row in enumerate(values)}
+    for stamp in sorted(rows, reverse=True):
+        row = rows[stamp]
+        value = row[0] if isinstance(row, list) and row else None
+        if value is None:
+            continue
+        fresh = now - FLOW_MAX_AGE <= stamp <= now + FLOW_MAX_AGE
+        return float(value) if fresh and type(value) in (int, float) and 0 <= value <= 100 else None
+    return None
 
 
 class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
@@ -115,6 +143,7 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         self.rooms: dict[str, RoomData] = {}
         self.devices: dict[str, ModuleData] = {}
         self.consumption: dict[str, ConsumptionData] = {}
+        self.flow_setpoint: dict[str, float | None] = {}
         # Optimistic cache for config values the API does not echo back after a
         # write. Keys are interpolated (f"heating_curve_{device_id}"), so they
         # cannot be a Literal union; the value union below is exhaustive. str
@@ -491,6 +520,8 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 _LOGGER.debug("No thermostat module found for gateway %s", device_id)
                 continue
 
+            await self._fetch_flow_setpoint(device_id, module_id)
+
             try:
                 response = await self.api.get_measure(
                     device_id=device_id,
@@ -566,6 +597,26 @@ class MigoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 raise
             except MigoApiError as err:
                 _LOGGER.debug("Failed to get consumption for device %s: %s", device_id, err)
+
+    async def _fetch_flow_setpoint(self, device_id: str, module_id: str) -> None:
+        """Read the water temperature the thermostat asks the boiler for."""
+        # Never keep an old request on display after a failed read.
+        self.flow_setpoint[device_id] = None
+        now = time.time()
+        try:
+            response = await self.api.get_measure(
+                device_id=device_id,
+                module_id=module_id,
+                scale="5min",
+                measure_types=["flow_setpoint"],
+                date_begin=int(now) - 2 * FLOW_MAX_AGE,
+            )
+        except MigoAuthError:
+            raise
+        except MigoApiError as err:
+            _LOGGER.debug("Failed to get the flow temperature for device %s: %s", device_id, err)
+            return
+        self.flow_setpoint[device_id] = _latest_flow_setpoint(response.get(KEY_BODY), now)
 
     def get_home(self, home_id: str) -> HomeConfig | None:
         """Get home data by ID.

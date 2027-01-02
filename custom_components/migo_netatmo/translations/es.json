@@ -187,6 +187,9 @@
       "daily_boiler_runtime": {
         "name": "Tiempo de funcionamiento diario de la caldera"
       },
+      "flow_setpoint": {
+        "name": "Temperatura de impulsión solicitada"
+      },
       "energy_elec_heating": {
         "name": "Electricidad para calefacción"
       },

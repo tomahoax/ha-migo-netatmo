@@ -187,6 +187,9 @@
       "daily_boiler_runtime": {
         "name": "Ежедневное время работы котла"
       },
+      "flow_setpoint": {
+        "name": "Запрошенная температура подачи"
+      },
       "energy_elec_heating": {
         "name": "Электричество на отопление"
       },

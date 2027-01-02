@@ -206,6 +206,7 @@ async def async_setup_entry(
                 for description in GATEWAY_SENSORS
             ),
             MigoBoilerRuntimeSensor(coordinator=coordinator, device_id=device_id),
+            MigoFlowSetpointSensor(coordinator=coordinator, device_id=device_id),
             MigoBoilerModeSensor(coordinator=coordinator, device_id=device_id),
             *(
                 MigoEnergySensor(coordinator=coordinator, device_id=device_id, description=description)
@@ -403,6 +404,29 @@ class MigoEnergySensor(MigoGatewayEntity, SensorEntity):
         if watt_hours is None:
             return None
         return watt_hours / WH_PER_KWH
+
+
+class MigoFlowSetpointSensor(MigoGatewayEntity, SensorEntity):
+    """Heating water temperature requested from the boiler. Zero means none."""
+
+    _attr_translation_key = "flow_setpoint"
+    # Diagnostic, so that dashboards do not average it into the room the gateway is in
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator: MigoDataUpdateCoordinator, device_id: str) -> None:
+        """Initialize the requested flow temperature sensor."""
+        super().__init__(coordinator, device_id)
+        self._attr_unique_id = generate_unique_id("flow_setpoint", device_id)
+
+    @property
+    @override
+    def native_value(self) -> float | None:
+        """Return the newest request, or None when it is old or missing."""
+        return self.coordinator.flow_setpoint.get(self._device_id)
 
 
 class MigoBoilerRuntimeSensor(MigoGatewayEntity, SensorEntity):

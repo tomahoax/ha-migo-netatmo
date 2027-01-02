@@ -187,6 +187,9 @@
       "daily_boiler_runtime": {
         "name": "Tempo di funzionamento giornaliero della caldaia"
       },
+      "flow_setpoint": {
+        "name": "Temperatura di mandata richiesta"
+      },
       "energy_elec_heating": {
         "name": "Elettricità per il riscaldamento"
       },

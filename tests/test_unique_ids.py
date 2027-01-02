@@ -53,6 +53,7 @@ EXPECTED_ENTITIES: list[tuple[str, str, str]] = [
     ("sensor", "migo_netatmo_energy_elec_hot_water_gateway_001", "sensor.my_home_gateway_electricity_for_hot_water"),
     ("sensor", "migo_netatmo_energy_gas_heating_gateway_001", "sensor.my_home_gateway_gas_for_heating"),
     ("sensor", "migo_netatmo_energy_gas_hot_water_gateway_001", "sensor.my_home_gateway_gas_for_hot_water"),
+    ("sensor", "migo_netatmo_flow_setpoint_gateway_001", "sensor.my_home_gateway_requested_flow_temperature"),
     ("sensor", "migo_netatmo_gateway_firmware_gateway_001", "sensor.my_home_gateway_gateway_firmware"),
     ("sensor", "migo_netatmo_outdoor_temp_gateway_001", "sensor.my_home_gateway_outdoor_temperature"),
     ("sensor", "migo_netatmo_rf_module_789", "sensor.my_home_thermostat_rf_signal"),

@@ -187,6 +187,9 @@
       "daily_boiler_runtime": {
         "name": "Temps de fonctionnement chaudière"
       },
+      "flow_setpoint": {
+        "name": "Température de départ demandée"
+      },
       "energy_elec_heating": {
         "name": "Électricité pour le chauffage"
       },

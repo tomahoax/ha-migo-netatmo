@@ -187,6 +187,9 @@
       "daily_boiler_runtime": {
         "name": "Daily boiler runtime"
       },
+      "flow_setpoint": {
+        "name": "Requested flow temperature"
+      },
       "energy_elec_heating": {
         "name": "Electricity for heating"
       },
