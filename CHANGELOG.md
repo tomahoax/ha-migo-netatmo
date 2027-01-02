@@ -7,9 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- Binary sensors for the three boiler warnings the MiGo app tells apart: maintenance required, water pressure warning and internal boiler fault.
-
 ## [1.1.0] - Unreleased
 
 Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this release.
@@ -17,6 +14,7 @@ Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this rele
 ### Added
 - Heating algorithm select, hysteresis or advanced. It appears when the gateway reports its algorithm. The hysteresis threshold is unavailable while the advanced algorithm is selected (issue #44, #54).
 - The read-only `migo_netatmo.get_weekly_schedule` action returns the active heating and hot water timetables of a home, as of the last update, for dashboards and automations (#51).
+- Binary sensors for the three boiler warnings the MiGo app tells apart: maintenance required, water pressure warning and internal boiler fault. The codes come from the MiGo app, and no real warning has been observed yet. The existing Boiler error sensor still covers any code (issue #50, #55).
 
 ### Fixed
 - The room temperature offset now syncs with the MiGo app in both directions, in steps of 0.1 °C (issues #34 and #47, #53).
