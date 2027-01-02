@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.1.0] - Unreleased
+## [1.1.0] - 2027-01-02
 
 Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this release.
 
@@ -56,6 +56,7 @@ Thanks to @gaetanars and @adriansliacky, who wrote the code changes in this rele
 
 ### Documentation
 - The README explains how to build a weekly programme with Velair or Versatile Thermostat.
+- The README lists the boilers tested by the community.
 - The API reference describes how the MiGo app saves schedule edits (issue #38).
 
 ## [1.0.0] - 2026-10-05

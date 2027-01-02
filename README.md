@@ -58,6 +58,7 @@ This integration was created to fill that gap by reverse-engineering the Netatmo
 | Boiler | Result | Source |
 |--------|--------|--------|
 | Saunier Duval Isotwin Condens 25-A | Works | Maintainer |
+| Saunier Duval Isotwin Condens 24/30-B | Works | User report, December 2026 |
 | Saunier Duval Isotwin Condens (exact model not given) | Works | User report, August 2026 |
 | Saunier Duval Duomax Condens F30 90 | Works | User reports, August and November 2026 |
 | Saunier Duval ThemaPlus Condens 25-A | Readings work. Changing the mode gave errors with the version of that time, and nobody has reported a new test since | User report, March 2026 |
