@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reconfiguring the account now checks the new password against the custom client ID and secret you saved, instead of the default ones.
 - A failed refresh no longer leaves entities with partial or empty data: the previous data is kept until a refresh fully succeeds.
 - Entities whose room, device or home is no longer reported by the MiGO account now show as unavailable instead of keeping their last state.
+- Climate: use Home Assistant's `native_*` temperature API (`native_temperature_unit`, `native_current_temperature`, `native_target_temperature`), fixing the deprecation warnings raised since Home Assistant 2026.11 (removal in 2027.11). Still compatible with 2026.9.2.
 
 ## [1.0.0] - 2026-10-05
 
